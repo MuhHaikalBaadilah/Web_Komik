@@ -50,7 +50,12 @@
         var ctrl = new AbortController();
         var timer = setTimeout(function () { ctrl.abort(); }, 20000);
         try {
-            var res = await fetch(API_BASE + path, {
+            // api.shngm.io tidak lagi mengirim header CORS ke browser -> lewat Worker proxy
+            // (VORATOON_PROXY di config.js) bila tersedia; kalau kosong, panggil langsung.
+            var cfg = global.KOMIKUNOW_CONFIG || {};
+            var proxy = String(cfg.VORATOON_PROXY || '').trim();
+            var url = API_BASE + path;
+            var res = await fetch(proxy ? proxy + encodeURIComponent(url) : url, {
                 signal: ctrl.signal,
                 headers: { 'Accept': 'application/json' }
             });
