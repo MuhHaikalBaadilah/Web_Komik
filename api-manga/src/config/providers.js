@@ -319,8 +319,94 @@ const providers = {
         href: 'a'
       }
     }
-  }
-  doujindesu: {\n    name: 'DoujinDesu',\n    baseUrl: 'https://212.32.226.234',\n    enabled: true,\n    default: false,\n    features: {\n      latest: true,\n      popular: true,\n      recommended: true,\n      search: true,\n      detail: true,\n      read: true,\n      genre: true,\n      genreList: true\n    },\n    description: 'DoujinDesu - Hentai manga with Indonesian translation',\n    urlPatterns: {\n      latest: '/manga/',\n      popular: '/',\n      recommended: '/',\n      search: '/?s={keyword}',\n      detail: '/manga/{slug}',\n      read: '/{slug}',\n      genre: '/genres/{genre}/page/{page}',\n      genreList: '/'\n    },\n    selectors: {\n      latest: {\n        container: 'div.entries',\n        items: 'div.entries article.entry a',\n        title: 'a',\n        href: 'a',\n        thumbnail: 'img'\n      },\n      popular: {\n        container: '#chapter_list',\n        items: 'div.epsleft span.lchx a',\n        title: 'a',\n        href: 'a',\n        thumbnail: 'img'\n      },\n      recommended: {\n        container: 'div.main',\n        items: 'div.main img[src]:not([src=\"\"])',\n        title: 'a',\n        href: 'a',\n        thumbnail: 'img'\n      },\n      search: {\n        container: 'main, #main, .search-results, .results, body',\n        items: '.comic-item, .manga-item, article, .post, .item, .search-item',\n        title: 'h3, h2, .title, a',\n        href: 'a',\n        thumbnail: 'img',\n        chapter: '.chapter, .ch',\n        rating: '.rating, .score'\n      },\n      detail: {\n        container: 'main, #main, .comic-detail, body',\n        title: 'h1, .title, .comic-title',\n        thumbnail: '.cover img, .thumbnail img, .poster img',\n        description: '.description, .synopsis, .summary, .content p',\n        rating: '.rating, .score, .rate'\n      },\n      read: {\n        container: 'main, #main, .reader, .viewer, body',\n        title: 'h1, .title, .chapter-title',\n        panels: '.reading-content img, .chapter-content img, .comic-images img, img[src*=\"chapter\"]'\n      },\n      genre: {\n        container: 'main, #main, .genre-page, body',\n        items: '.comic-item, .manga-item, article, .post, .item',\n        title: 'h3, h2, .title, a',\n        href: 'a',\n        thumbnail: 'img',\n        chapter: '.chapter, .ch',\n        rating: '.rating, .score'\n      },\n      genreList: {\n        container: 'nav, .sidebar, .genre-list, body',\n        items: '.genre-list a, .genres a, nav a[href*=\"/genre/\"]',\n        title: 'a',\n        href: 'a'\n      }\n    }\n  },\n};
+  },
+  doujindesu: {
+    name: 'DoujinDesu',
+    baseUrl: 'https://212.32.226.234',
+    enabled: true,
+    default: false,
+    features: {
+      latest: true,
+      popular: true,
+      recommended: true,
+      search: true,
+      detail: true,
+      read: true,
+      genre: true,
+      genreList: true
+    },
+    description: 'DoujinDesu - Hentai manga with Indonesian translation',
+    urlPatterns: {
+      latest: '/manga/',
+      popular: '/',
+      recommended: '/',
+      search: '/?s={keyword}',
+      detail: '/manga/{slug}',
+      read: '/{slug}',
+      genre: '/genres/{genre}/page/{page}',
+      genreList: '/'
+    },
+    selectors: {
+      latest: {
+        container: 'div.entries',
+        items: 'div.entries article.entry a',
+        title: 'a',
+        href: 'a',
+        thumbnail: 'img'
+      },
+      popular: {
+        container: '#chapter_list',
+        items: 'div.epsleft span.lchx a',
+        title: 'a',
+        href: 'a',
+        thumbnail: 'img'
+      },
+      recommended: {
+        container: 'div.main',
+        items: 'div.main img[src]:not([src=""])',
+        title: 'a',
+        href: 'a',
+        thumbnail: 'img'
+      },
+      search: {
+        container: 'main, #main, .search-results, .results, body',
+        items: '.comic-item, .manga-item, article, .post, .item, .search-item',
+        title: 'h3, h2, .title, a',
+        href: 'a',
+        thumbnail: 'img',
+        chapter: '.chapter, .ch',
+        rating: '.rating, .score'
+      },
+      detail: {
+        container: 'main, #main, .comic-detail, body',
+        title: 'h1, .title, .comic-title',
+        thumbnail: '.cover img, .thumbnail img, .poster img',
+        description: '.description, .synopsis, .summary, .content p',
+        rating: '.rating, .score, .rate'
+      },
+      read: {
+        container: 'main, #main, .reader, .viewer, body',
+        title: 'h1, .title, .chapter-title',
+        panels: '.reading-content img, .chapter-content img, .comic-images img, img[src*="chapter"]'
+      },
+      genre: {
+        container: 'main, #main, .genre-page, body',
+        items: '.comic-item, .manga-item, article, .post, .item',
+        title: 'h3, h2, .title, a',
+        href: 'a',
+        thumbnail: 'img',
+        chapter: '.chapter, .ch',
+        rating: '.rating, .score'
+      },
+      genreList: {
+        container: 'nav, .sidebar, .genre-list, body',
+        items: '.genre-list a, .genres a, nav a[href*="/genre/"]',
+        title: 'a',
+        href: 'a'
+      }
+    }
+  },
+};
 
 /**
  * Get provider configuration
