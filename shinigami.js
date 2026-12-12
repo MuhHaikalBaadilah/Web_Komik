@@ -115,11 +115,11 @@
         },
 
         popular: function () {
-            return this.list('page=1&page_size=50&sort=rank&sort_order=asc');
+            return this.list('page=1&page_size=24&sort=rating&sort_order=desc');
         },
 
         recommended: function () {
-            return this.list('page=1&page_size=50&is_recommended=true');
+            return this.list('page=1&page_size=24&sort=rating&sort_order=desc');
         },
 
         // Slide hero beranda: hanya 8 judul rekomendasi (payload kecil -> LCP lebih cepat).
@@ -146,7 +146,7 @@
         },
 
         search: function (keyword) {
-            return this.list('page=1&page_size=50&q=' + encodeURIComponent(keyword));
+            return this.list('page=1&page_size=24&q=' + encodeURIComponent(keyword));
         },
 
         // detail() mengembalikan objek persis seperti GET /detail/:id (data).

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>KomikuNow - Baca Manga, Manhwa, Manhua Gratis</title>
     <meta name="description" content="Baca ribuan judul manga, manhwa, dan manhua terbaru secara gratis. Update setiap hari!">
-    <meta name="theme-color" content="#0F0F14">
+    <meta name="theme-color" content="#0B0C10">
 
     <!-- Sambungkan lebih awal ke host eksternal (hemat ~100-300 ms per host) -->
     <link rel="preconnect" href="https://api.shngm.io" crossorigin>
@@ -22,10 +22,10 @@
     <link rel="stylesheet" href="style.css">
 
     <!-- Font & ikon dimuat NON-blocking (media=print -> all saat selesai), font-display=swap -->
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all'">
     <noscript>
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans:wght@400;500;600;700&display=swap">
         <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
     </noscript>
 </head>
@@ -85,14 +85,18 @@
             </div>
 
             <!-- Update Terbaru -->
-            <div class="section-block">
+            <div class="section-block section-latest">
                 <div class="section-header">
-                    <h2><i class="fas fa-fire"></i> Update Terbaru</h2>
-                    <a href="#" class="view-all" onclick="showLatest()">Lihat semua <i class="fas fa-arrow-right"></i></a>
+                    <div class="section-title-group">
+                        <h2><i class="fas fa-bolt" aria-hidden="true"></i> Update Terbaru</h2>
+                        <p class="section-subtitle">Rilis chapter paling baru dari sumber pilihan</p>
+                    </div>
+                    <a href="#" class="view-all" onclick="showLatest()">Lihat semua</a>
                 </div>
                 <div class="source-tabs" id="sourceTabs" role="tablist" aria-label="Sumber komik" hidden>
                     <button type="button" class="source-tab" role="tab" id="srcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
                     <button type="button" class="source-tab" role="tab" id="srcVoratoon" data-src="voratoon" aria-selected="false">Voratoon</button>
+                    <button type="button" class="source-tab" role="tab" id="srcDoujindesu" data-src="doujindesu" aria-selected="false">DoujinDesu</button>
                 </div>
                 <div class="manga-grid" id="latestGrid">
                     <!-- Cards rendered by JS -->
@@ -100,10 +104,18 @@
             </div>
 
             <!-- Populer Minggu Ini -->
-            <div class="section-block">
+            <div class="section-block section-popular">
                 <div class="section-header">
-                    <h2><i class="fas fa-chart-line"></i> Populer Minggu Ini</h2>
-                    <a href="#" class="view-all" onclick="showPopular()">Lihat semua <i class="fas fa-arrow-right"></i></a>
+                    <div class="section-title-group">
+                        <h2><i class="fas fa-chart-line" aria-hidden="true"></i> Populer Minggu Ini</h2>
+                        <p class="section-subtitle">Judul yang paling banyak dibaca minggu ini</p>
+                    </div>
+                    <a href="#" class="view-all" onclick="showPopular()">Lihat semua</a>
+                </div>
+                <div class="source-tabs" id="popularSourceTabs" role="tablist" aria-label="Sumber komik populer" hidden>
+                    <button type="button" class="source-tab" role="tab" id="popSrcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
+                    <button type="button" class="source-tab" role="tab" id="popSrcVoratoon" data-src="voratoon" aria-selected="false">Voratoon</button>
+                    <button type="button" class="source-tab" role="tab" id="popSrcDoujindesu" data-src="doujindesu" aria-selected="false">DoujinDesu</button>
                 </div>
                 <div class="manga-grid" id="popularGrid">
                     <!-- Cards rendered by JS -->
@@ -111,10 +123,13 @@
             </div>
 
             <!-- Project Baru -->
-            <div class="section-block">
+            <div class="section-block section-recommended">
                 <div class="section-header">
-                    <h2><i class="fas fa-sparkles"></i> Project Baru</h2>
-                    <a href="#" class="view-all" onclick="showRecommended()">Lihat semua <i class="fas fa-arrow-right"></i></a>
+                    <div class="section-title-group">
+                        <h2><i class="fas fa-layer-group" aria-hidden="true"></i> Project Baru</h2>
+                        <p class="section-subtitle">Pilihan seri baru dan rekomendasi editor</p>
+                    </div>
+                    <a href="#" class="view-all" onclick="showRecommended()">Lihat semua</a>
                 </div>
                 <div class="manga-grid" id="recommendedGrid">
                     <!-- Cards rendered by JS -->
@@ -122,24 +137,27 @@
             </div>
 
             <!-- Genre Pills -->
-            <div class="section-block">
+            <div class="section-block section-genres">
                 <div class="section-header">
-                    <h2><i class="fas fa-tags"></i> Jelajahi Genre</h2>
-                    <a href="#" class="view-all" onclick="showFilter()">Filter lanjutan <i class="fas fa-arrow-right"></i></a>
+                    <div class="section-title-group">
+                        <h2><i class="fas fa-tags" aria-hidden="true"></i> Jelajahi Genre</h2>
+                        <p class="section-subtitle">Pilih kategori cerita sesuai selera Anda</p>
+                    </div>
+                    <a href="#" class="view-all" onclick="showFilter()">Filter lanjutan</a>
                 </div>
                 <div class="genre-pills" id="genrePills">
-                    <button class="genre-pill" onclick="searchByGenre('Action')">⚔️ Action</button>
-                    <button class="genre-pill" onclick="searchByGenre('Romance')">💕 Romance</button>
-                    <button class="genre-pill" onclick="searchByGenre('Comedy')">😂 Comedy</button>
-                    <button class="genre-pill" onclick="searchByGenre('Fantasy')">🐉 Fantasy</button>
-                    <button class="genre-pill" onclick="searchByGenre('Drama')">🎭 Drama</button>
-                    <button class="genre-pill" onclick="searchByGenre('Adventure')">🗺️ Adventure</button>
-                    <button class="genre-pill" onclick="searchByGenre('Horror')">👻 Horror</button>
-                    <button class="genre-pill" onclick="searchByGenre('Martial Arts')">🥋 Martial Arts</button>
-                    <button class="genre-pill" onclick="searchByGenre('School Life')">🏫 School Life</button>
-                    <button class="genre-pill" onclick="searchByGenre('Sci-Fi')">🚀 Sci-Fi</button>
-                    <button class="genre-pill" onclick="searchByGenre('Mystery')">🔍 Mystery</button>
-                    <button class="genre-pill" onclick="searchByGenre('Sports')">⚽ Sports</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Action')">Action</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Romance')">Romance</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Comedy')">Comedy</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Fantasy')">Fantasy</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Drama')">Drama</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Adventure')">Adventure</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Horror')">Horror</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Martial Arts')">Martial Arts</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('School Life')">School Life</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Sci-Fi')">Sci-Fi</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Mystery')">Mystery</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Sports')">Sports</button>
                 </div>
             </div>
         </section>
@@ -176,7 +194,12 @@
         <!-- Popular Section -->
         <section id="popularSection" style="display: none;">
             <div class="section-header">
-                <h2><i class="fas fa-chart-line"></i> Komik Populer</h2>
+                <h2><i class="fas fa-chart-line" aria-hidden="true"></i> Komik Populer</h2>
+            </div>
+            <div class="source-tabs" id="popularFullSourceTabs" role="tablist" aria-label="Sumber komik populer" hidden>
+                <button type="button" class="source-tab" role="tab" id="popFullSrcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
+                <button type="button" class="source-tab" role="tab" id="popFullSrcVoratoon" data-src="voratoon" aria-selected="false">Voratoon</button>
+                <button type="button" class="source-tab" role="tab" id="popFullSrcDoujindesu" data-src="doujindesu" aria-selected="false">DoujinDesu</button>
             </div>
             <div class="manga-grid" id="popularFullGrid">
                 <!-- Cards rendered by JS -->
@@ -186,7 +209,7 @@
         <!-- Recommended Section -->
         <section id="recommendedSection" style="display: none;">
             <div class="section-header">
-                <h2><i class="fas fa-sparkles"></i> Komik Rekomendasi</h2>
+                <h2><i class="fas fa-layer-group" aria-hidden="true"></i> Komik Rekomendasi</h2>
             </div>
             <div class="manga-grid" id="recommendedFullGrid">
                 <!-- Cards rendered by JS -->
@@ -196,8 +219,14 @@
         <!-- Genre Filter Section -->
         <section id="filterSection" style="display: none;">
             <div class="section-header">
-                <h2><i class="fas fa-filter"></i> Filter Genre</h2>
+                <h2><i class="fas fa-filter" aria-hidden="true"></i> Filter Genre</h2>
                 <button type="button" class="filter-reset" id="filterReset">Reset</button>
+            </div>
+
+            <div class="source-tabs" id="filterSourceTabs" role="tablist" aria-label="Sumber filter genre" hidden>
+                <button type="button" class="source-tab" role="tab" id="fltSrcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
+                <button type="button" class="source-tab" role="tab" id="fltSrcVoratoon" data-src="voratoon" aria-selected="false">Voratoon</button>
+                <button type="button" class="source-tab" role="tab" id="fltSrcDoujindesu" data-src="doujindesu" aria-selected="false">DoujinDesu</button>
             </div>
 
             <div class="filter-panel">
@@ -353,6 +382,7 @@
     <!-- Client Shinigami langsung dari browser (api.shngm.io, CORS *) -->
     <script src="shinigami.js?v=20261212-01" defer></script>
     <script src="voratoon.js?v=20261117-04" defer></script>
-    <script src="app.js?v=20261117-02" defer></script>
+    <script src="doujindesu.js?v=20261212-01" defer></script>
+    <script src="app.js?v=20261212-02" defer></script>
 </body>
 </html>

@@ -28,6 +28,7 @@ const state = {
     currentChapterIndex: 0,
     currentMangaUrl: null,
     currentProvider: DEFAULT_PROVIDER,
+    detailProvider: null,
     currentSection: 'home',
     isReaderOpen: false,
     heroIndex: 0,
@@ -40,6 +41,7 @@ const state = {
     heroSets: {},
     heroPaused: false,
     heroLoadToken: 0,
+    popularSource: 'shinigami',
     fetchCache: {},
     lastScrollY: 0
 };
@@ -390,9 +392,22 @@ function useShinigami(provider) {
         && typeof window.SHINIGAMI !== 'undefined';
 }
 
+function useDoujindesu(provider) {
+    return (provider || state.currentProvider) === 'doujindesu'
+        && typeof window.DOUJINDESU !== 'undefined';
+}
+
 async function fetchLatest(page = 1) {
     if (useShinigami()) {
         const data = await SHINIGAMI.latest(page);
+        if (data && Array.isArray(data.data)) {
+            state.latestTotalPages = data.length_page || 1;
+            return data.data;
+        }
+        return [];
+    }
+    if (useDoujindesu()) {
+        const data = await DOUJINDESU.latest(page);
         if (data && Array.isArray(data.data)) {
             state.latestTotalPages = data.length_page || 1;
             return data.data;
@@ -411,6 +426,7 @@ async function fetchLatest(page = 1) {
 
 async function searchManga(keyword) {
     if (useShinigami()) return SHINIGAMI.search(keyword);
+    if (useDoujindesu()) return DOUJINDESU.search(keyword);
     const data = await apiFetch(`/search?keyword=${encodeURIComponent(keyword)}&provider=${state.currentProvider}`);
     const d = data?.data;
     // /search bisa mengembalikan {data:[...]} atau {data:{data:[...]}}
@@ -420,6 +436,7 @@ async function searchManga(keyword) {
 
 async function fetchPopular() {
     if (useShinigami()) return SHINIGAMI.popular();
+    if (useDoujindesu()) return DOUJINDESU.popular();
     const data = await apiFetch(`/popular?provider=${state.currentProvider}`);
     const d = data?.data;
     if (d && Array.isArray(d.data)) return d.data;
@@ -428,6 +445,7 @@ async function fetchPopular() {
 
 async function fetchRecommended() {
     if (useShinigami()) return SHINIGAMI.recommended();
+    if (useDoujindesu()) return DOUJINDESU.recommended();
     const data = await apiFetch(`/recommended?provider=${state.currentProvider}`);
     const d = data?.data;
     if (d && Array.isArray(d.data)) return d.data;
@@ -436,12 +454,14 @@ async function fetchRecommended() {
 
 async function fetchDetail(mangaUrl, provider) {
     if (useShinigami(provider)) return SHINIGAMI.detail(mangaUrl);
+    if (useDoujindesu(provider)) return DOUJINDESU.detail(mangaUrl);
     const data = await apiFetch(`/detail/${encodeURIComponent(mangaUrl)}?provider=${provider || state.currentProvider}`);
     return data?.data || {};
 }
 
 async function fetchChapter(chapterUrl, provider) {
     if (useShinigami(provider)) return SHINIGAMI.read(chapterUrl);
+    if (useDoujindesu(provider)) return DOUJINDESU.read(chapterUrl);
     const data = await apiFetch(`/read/${encodeURIComponent(chapterUrl)}?provider=${provider || state.currentProvider}`);
     const chapters = data?.data || [];
     return chapters[0] || { title: '', panel: [] };
@@ -591,13 +611,19 @@ function createMangaCard(manga, index, showHot = false) {
     // Fallback berlapis: thumbnail -> coverThumb -> varian .256 MangaDex.
     const coverHtml = coverImgTag(manga, null, title, '', '', { portrait: true, w: 400 });
 
+    const cardClick = manga.source === 'voratoon'
+        ? `openVoratoonDetail('${encodeURIComponent(getMangaIdFromHref(href))}')`
+        : manga.source === 'doujindesu'
+            ? `openDetail('${encodeURIComponent(href)}', 'doujindesu')`
+            : `openDetail('${encodeURIComponent(href)}')`;
+
     return `
-        <div class="manga-card" onclick="${manga.source === 'voratoon' ? `openVoratoonDetail('${encodeURIComponent(getMangaIdFromHref(href))}')` : `openDetail('${encodeURIComponent(href)}')`}" style="animation-delay: ${index * 0.04}s">
+        <div class="manga-card" role="button" tabindex="0" aria-label="${title}" onclick="${cardClick}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="animation-delay: ${index * 0.03}s">
             <div class="manga-cover">
-                ${showHot ? '<span class="hot-badge">🔥 Hot</span>' : ''}
+                ${showHot ? '<span class="hot-badge">Hot</span>' : ''}
                 ${flagHtml(type) ? `<span class="type-badge">${flagHtml(type)}${type !== 'Manga' ? type : ''}</span>` : (type ? `<span class="type-badge">${type}</span>` : '')}
                 ${ago ? `<span class="time-badge">${ago}</span>` : ''}
-                ${rating ? `<span class="rating-badge">⭐ ${rating}</span>` : ''}
+                ${rating ? `<span class="rating-badge"><i class="fas fa-star" aria-hidden="true"></i> ${rating}</span>` : ''}
                 ${coverHtml}
             </div>
             <div class="manga-info">
@@ -615,7 +641,7 @@ function renderMangaGrid(containerId, items, showHot = false) {
     if (!container) return;
 
     if (!items || items.length === 0) {
-        container.innerHTML = `<div class="empty-state"><i class="fas fa-book-open"></i><p>Tidak ada data.</p></div>`;
+        container.innerHTML = `<div class="empty-state"><i class="fas fa-book-open" aria-hidden="true"></i><p>Belum ada komik yang tersedia di daftar ini.</p><button type="button" class="btn-secondary" style="margin-top:0.75rem" onclick="showHome()">Kembali ke Beranda</button></div>`;
         return;
     }
     container.innerHTML = items.map((item, i) => createMangaCard(item, i, showHot)).join('');
@@ -968,18 +994,22 @@ async function loadHome() {
         const items = await latestP;
         if (!items.length && !heroItems.length) {
             try { console.error('[KomikuNow] API_BASE yang dipakai =', (window.KOMIKUNOW_CONFIG && window.KOMIKUNOW_CONFIG.API_BASE)); } catch (e) {}
-            showToast('Gagal memuat data home.', true);
-            return;
+            if (state.homeSource === 'shinigami') {
+                const latestGrid = document.getElementById('latestGrid');
+                if (latestGrid) {
+                    latestGrid.innerHTML = '<div class="empty-state"><p>Gagal memuat Shinigami saat ini. Coba sumber Voratoon atau DoujinDesu di atas.</p><button type="button" class="btn-secondary" style="margin-top:0.75rem" onclick="loadHome()">Coba Lagi</button></div>';
+                }
+            }
+        } else {
+            state.homeLatest = items.slice(0, 12);
+            if (state.homeSource === 'shinigami') renderMangaGrid('latestGrid', state.homeLatest);
         }
-        state.homeLatest = items.slice(0, 12);
-        if (state.homeSource === 'shinigami') renderMangaGrid('latestGrid', state.homeLatest);
 
         const provider = state.currentProvider;
-        const [popular, recommended] = await Promise.all([
-            once('popular:' + provider, fetchPopular).catch(e => { console.warn('[KomikuNow] popular gagal:', e?.message); return []; }),
+        const [, recommended] = await Promise.all([
+            setPopularSource(state.popularSource, { force: true }),
             once('recommended:' + provider, fetchRecommended).catch(e => { console.warn('[KomikuNow] recommended gagal:', e?.message); return []; })
         ]);
-        renderMangaGrid('popularGrid', popular.slice(0, 12), true);
         renderMangaGrid('recommendedGrid', recommended.slice(0, 12));
     } catch (err) {
         console.error('Home load error:', err);
@@ -1049,17 +1079,7 @@ async function handleSearch(event) {
 }
 
 async function loadPopularGrid() {
-    showLoading(true);
-    try {
-        const results = await fetchPopular();
-        renderMangaGrid('popularFullGrid', results, true);
-    } catch (err) {
-        console.error('Popular load error:', err);
-        renderMangaGrid('popularFullGrid', []);
-        showToast('Gagal memuat komik populer.', true);
-    } finally {
-        showLoading(false);
-    }
+    await setPopularSource(state.popularSource, { force: true });
 }
 
 async function loadRecommendedGrid() {
@@ -1093,6 +1113,7 @@ const FILTER_SORTS = ['latest', 'popular', 'rating'];
 const FILTER_FAR = 1e9; // urutan "tidak ada" (taruh paling akhir)
 
 const filterState = {
+    source: 'shinigami',
     genres: [],
     type: '',
     status: '',
@@ -1101,7 +1122,8 @@ const filterState = {
     shown: FILTER_PAGE_SIZE,
     showAllChips: false,
     pool: null,
-    poolPromise: null,
+    pools: {},
+    poolPromises: {},
     uiReady: false
 };
 
@@ -1117,21 +1139,32 @@ function itemGenres(m) {
     return arr.map(x => x.trim()).filter(Boolean);
 }
 
-async function loadFilterPool() {
-    if (filterState.pool) return filterState.pool;
-    if (!filterState.poolPromise) {
-        filterState.poolPromise = (async () => {
+async function loadFilterPool(sourceOverride) {
+    const src = sourceOverride || filterState.source || 'shinigami';
+    if (filterState.pools[src]) {
+        if (filterState.source === src) filterState.pool = filterState.pools[src];
+        return filterState.pools[src];
+    }
+    if (!filterState.poolPromises[src]) {
+        filterState.poolPromises[src] = (async () => {
             const jobs = [];
-            if (useShinigami()) {
+            if (src === 'doujindesu' && typeof window.DOUJINDESU !== 'undefined') {
+                jobs.push({ kind: 'l', page: 1, stride: 24, req: DOUJINDESU.latest(1, 24).then(r => r.data || []) });
+                jobs.push({ kind: 'l', page: 2, stride: 24, req: DOUJINDESU.latest(2, 24).then(r => r.data || []) });
+                jobs.push({ kind: 'p', page: 1, stride: 24, req: DOUJINDESU.popular(24) });
+            } else if (src === 'voratoon' && typeof window.VORATOON !== 'undefined' && VORATOON.enabled()) {
+                jobs.push({ kind: 'l', page: 1, stride: 40, req: VORATOON.updates({ pages: [1, 2, 3] }) });
+                jobs.push({ kind: 'p', page: 1, stride: 40, req: VORATOON.popular() });
+            } else if (useShinigami('shinigami')) {
                 for (let p = 1; p <= 3; p++) {
-                    jobs.push({ kind: 'l', page: p, req: SHINIGAMI.list(`page=${p}&page_size=50&sort=latest&sort_order=desc`) });
+                    jobs.push({ kind: 'l', page: p, stride: 24, req: SHINIGAMI.list(`page=${p}&page_size=24&sort=latest&sort_order=desc`) });
                 }
                 for (let p = 1; p <= 2; p++) {
-                    jobs.push({ kind: 'p', page: p, req: SHINIGAMI.list(`page=${p}&page_size=50&sort=rank&sort_order=asc`) });
+                    jobs.push({ kind: 'p', page: p, stride: 24, req: SHINIGAMI.list(`page=${p}&page_size=24&sort=rating&sort_order=desc`) });
                 }
             } else {
-                jobs.push({ kind: 'l', page: 1, req: fetchLatest(1) });
-                jobs.push({ kind: 'p', page: 1, req: fetchPopular() });
+                jobs.push({ kind: 'l', page: 1, stride: 24, req: fetchLatest(1) });
+                jobs.push({ kind: 'p', page: 1, stride: 24, req: fetchPopular() });
             }
             const results = await Promise.all(jobs.map(j => j.req.then(r => r, () => null)));
 
@@ -1139,7 +1172,7 @@ async function loadFilterPool() {
             results.forEach((list, k) => {
                 if (!Array.isArray(list)) return;
                 const job = jobs[k];
-                const base = (job.page - 1) * 50;
+                const base = (job.page - 1) * (job.stride || 24);
                 list.forEach((m, i) => {
                     const key = m.href || m.title;
                     if (!key) return;
@@ -1154,20 +1187,24 @@ async function loadFilterPool() {
                 });
             });
             if (map.size === 0) throw new Error('Kolam judul kosong');
-            filterState.pool = Array.from(map.values());
-            return filterState.pool;
+            const pool = Array.from(map.values());
+            filterState.pools[src] = pool;
+            if (filterState.source === src) filterState.pool = pool;
+            return pool;
         })().catch(err => {
-            filterState.poolPromise = null; // izinkan coba lagi
+            delete filterState.poolPromises[src]; // izinkan coba lagi
             throw err;
         });
     }
-    return filterState.poolPromise;
+    return filterState.poolPromises[src];
 }
 
 function getFilterFacets() {
     const pool = filterState.pool || [];
     const genreMap = new Map();
-    const typeMap = new Map(FILTER_DEFAULT_TYPES.map(t => [normKey(t), t]));
+    const isDoujin = filterState.source === 'doujindesu';
+    const defaultTypes = isDoujin ? ['Doujinshi', 'Manga', 'Manhwa'] : FILTER_DEFAULT_TYPES;
+    const typeMap = new Map(defaultTypes.map(t => [normKey(t), t]));
     pool.forEach(m => {
         itemGenres(m).forEach(name => {
             const k = normKey(name);
@@ -1175,7 +1212,9 @@ function getFilterFacets() {
             if (e) e.count++;
             else genreMap.set(k, { name, count: 1 });
         });
-        if (m.type && !typeMap.has(normKey(m.type))) typeMap.set(normKey(m.type), m.type);
+        if (m.type && !(isDoujin && normKey(m.type) === 'manhua') && !typeMap.has(normKey(m.type))) {
+            typeMap.set(normKey(m.type), m.type);
+        }
     });
     let genres = Array.from(genreMap.values())
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
@@ -1213,6 +1252,7 @@ function getFilteredItems() {
 function filterToHash() {
     const f = filterState;
     const p = new URLSearchParams();
+    if (f.source && f.source !== 'shinigami') p.set('source', f.source);
     if (f.genres.length) p.set('genre', f.genres.join(','));
     if (f.type) p.set('type', f.type);
     if (f.status) p.set('status', f.status);
@@ -1231,6 +1271,9 @@ function applyFilterHash(hash) {
     if (!/^#filter/.test(hash || '')) return false;
     const p = new URLSearchParams((hash.split('?')[1]) || '');
     const f = filterState;
+    const src = p.get('source');
+    f.source = ['shinigami', 'voratoon', 'doujindesu'].includes(src) ? src : 'shinigami';
+    f.pool = f.pools[f.source] || null;
     f.genres = (p.get('genre') || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 8);
     f.type = (p.get('type') || '').slice(0, 30);
     f.status = ['ongoing', 'completed'].includes(p.get('status')) ? p.get('status') : '';
@@ -1460,6 +1503,38 @@ function resetFilter() {
     applyFilter();
 }
 
+function updateFilterSourceTabsUI() {
+    document.querySelectorAll('#filterSourceTabs .source-tab').forEach(btn => {
+        btn.setAttribute('aria-selected', btn.dataset.src === filterState.source ? 'true' : 'false');
+    });
+}
+
+async function setFilterSource(src) {
+    if (!['shinigami', 'voratoon', 'doujindesu'].includes(src)) return;
+    if (src === filterState.source && filterState.pools[src]) return;
+    filterState.source = src;
+    filterState.genres = [];
+    filterState.type = '';
+    filterState.shown = FILTER_PAGE_SIZE;
+    filterState.showAllChips = false;
+    filterState.pool = filterState.pools[src] || null;
+    updateFilterSourceTabsUI();
+    syncFilterHash();
+    syncFilterControls();
+    if (!filterState.pool) {
+        renderFilterChips();
+        renderFilterStatus('loading');
+        try {
+            await loadFilterPool(src);
+        } catch (err) {
+            console.error('Filter pool error (' + src + '):', err);
+            if (filterState.source === src) renderFilterStatus('error');
+            return;
+        }
+    }
+    if (filterState.source === src) applyFilter({ keepShown: true });
+}
+
 async function showFilter(e) {
     // Dipanggil dari <a href="#" onclick="showFilter()">: cegah lompat ke atas / hash "#".
     const ev = e || window.event;
@@ -1467,13 +1542,15 @@ async function showFilter(e) {
     initFilterUI();
     showSection('filterSection');
     window.scrollTo({ top: 0, behavior: 'smooth' });
+    updateFilterSourceTabsUI();
     syncFilterHash();
     syncFilterControls();
+    filterState.pool = filterState.pools[filterState.source] || null;
     if (!filterState.pool) {
         renderFilterChips();
         renderFilterStatus('loading');
         try {
-            await loadFilterPool();
+            await loadFilterPool(filterState.source);
         } catch (err) {
             console.error('Filter pool error:', err);
             renderFilterStatus('error');
@@ -1493,8 +1570,18 @@ function searchFromFilter() {
 // Genre pill / tag genre di detail komik sekarang membuka filter genre sungguhan
 // (bukan lagi sekadar pencarian kata kunci).
 function searchByGenre(genre) {
+    const src = (document.getElementById('detailModal')?.style.display !== 'none' && state.detailProvider)
+        ? state.detailProvider
+        : (state.homeSource || 'shinigami');
     closeModal('detailModal');
-    Object.assign(filterState, { genres: [genre], type: '', status: '', shown: FILTER_PAGE_SIZE, showAllChips: false });
+    Object.assign(filterState, {
+        source: ['shinigami', 'voratoon', 'doujindesu'].includes(src) ? src : 'shinigami',
+        genres: [genre],
+        type: '',
+        status: '',
+        shown: FILTER_PAGE_SIZE,
+        showAllChips: false
+    });
     showFilter();
 }
 
@@ -1515,9 +1602,49 @@ window.addEventListener('hashchange', () => {
 // =============================================
 
 function updateSourceTabsUI() {
-    document.querySelectorAll('.source-tab').forEach(btn => {
+    document.querySelectorAll('#sourceTabs .source-tab').forEach(btn => {
         btn.setAttribute('aria-selected', btn.dataset.src === state.homeSource ? 'true' : 'false');
     });
+}
+
+function updatePopularSourceTabsUI() {
+    document.querySelectorAll('#popularSourceTabs .source-tab, #popularFullSourceTabs .source-tab').forEach(btn => {
+        btn.setAttribute('aria-selected', btn.dataset.src === state.popularSource ? 'true' : 'false');
+    });
+}
+
+async function fetchPopularBySource(src) {
+    if (src === 'doujindesu') return DOUJINDESU.popular(24);
+    if (src === 'voratoon') return VORATOON.popular();
+    return fetchPopular();
+}
+
+async function setPopularSource(src, opts = {}) {
+    if (!opts.force && src === state.popularSource) return;
+    state.popularSource = src;
+    updatePopularSourceTabsUI();
+
+    const homeGrid = document.getElementById('popularGrid');
+    const fullGrid = document.getElementById('popularFullGrid');
+    const loadingHtml = `<div class="empty-state"><p>Memuat komik populer dari ${escapeHtml(src)}...</p></div>`;
+    if (homeGrid) homeGrid.innerHTML = loadingHtml;
+    if (fullGrid) fullGrid.innerHTML = loadingHtml;
+
+    try {
+        const items = await once('popular:' + src, () => fetchPopularBySource(src));
+        if (state.popularSource !== src) return;
+        if (!Array.isArray(items) || !items.length) throw new Error('kosong');
+        if (homeGrid) renderMangaGrid('popularGrid', items.slice(0, 12), true);
+        if (fullGrid) renderMangaGrid('popularFullGrid', items, true);
+    } catch (err) {
+        console.error('Popular source error (' + src + '):', err);
+        delete state.fetchCache['popular:' + src];
+        if (state.popularSource !== src) return;
+        const label = src === 'shinigami' ? 'Shinigami' : src === 'voratoon' ? 'Voratoon' : 'DoujinDesu';
+        const errHtml = `<div class="empty-state"><p>Gagal memuat komik populer dari ${label}. Coba sumber lain atau muat ulang.</p><button type="button" class="btn-secondary" style="margin-top:0.75rem" onclick="setPopularSource('${src}', { force: true })">Coba Lagi</button></div>`;
+        if (homeGrid) homeGrid.innerHTML = errHtml;
+        if (fullGrid) fullGrid.innerHTML = errHtml;
+    }
 }
 
 async function setHomeSource(src) {
@@ -1529,7 +1656,22 @@ async function setHomeSource(src) {
         if (state.homeLatest) renderMangaGrid('latestGrid', state.homeLatest);
         return;
     }
-    grid.innerHTML = '<div class="empty-state"><p>Memuat dari Voratoon…</p></div>';
+    if (src === 'doujindesu') {
+        grid.innerHTML = '<div class="empty-state"><p>Memuat daftar komik terbaru dari DoujinDesu...</p></div>';
+        try {
+            const res = await once('doujindesu:latest', () => DOUJINDESU.latest(1, 12));
+            const items = (res && res.data) || [];
+            if (state.homeSource !== 'doujindesu') return;
+            if (!items.length) throw new Error('kosong');
+            renderMangaGrid('latestGrid', items);
+        } catch (err) {
+            console.error('DoujinDesu error:', err);
+            if (state.homeSource !== 'doujindesu') return;
+            grid.innerHTML = '<div class="empty-state"><p>Gagal memuat daftar dari DoujinDesu.</p><button type="button" class="btn-secondary" style="margin-top:0.75rem" onclick="state.homeSource=\'\';setHomeSource(\'doujindesu\')">Coba Lagi</button></div>';
+        }
+        return;
+    }
+    grid.innerHTML = '<div class="empty-state"><p>Memuat daftar komik terbaru dari Voratoon...</p></div>';
     try {
         const items = (await once('voratoon:updates', () => VORATOON.updates())).slice(0, 12);
         if (state.homeSource !== 'voratoon') return; // pengguna sudah pindah tab
@@ -1538,17 +1680,33 @@ async function setHomeSource(src) {
     } catch (err) {
         console.error('Voratoon error:', err);
         if (state.homeSource !== 'voratoon') return;
-        grid.innerHTML = '<div class="empty-state"><p>Gagal memuat Voratoon. Coba lagi nanti.</p></div>';
+        grid.innerHTML = '<div class="empty-state"><p>Gagal memuat daftar dari Voratoon.</p><button type="button" class="btn-secondary" style="margin-top:0.75rem" onclick="state.homeSource=\'\';setHomeSource(\'voratoon\')">Coba Lagi</button></div>';
     }
 }
 
-function initSourceTabs() {
-    const wrap = document.getElementById('sourceTabs');
-    if (!wrap || !window.VORATOON || !VORATOON.enabled()) return; // tanpa proxy: tab tetap tersembunyi
+function initSourceTabGroup(wrapId, voratoonBtnId, doujinBtnId, onSelect) {
+    const wrap = document.getElementById(wrapId);
+    if (!wrap) return;
+    const hasVoratoon = !!(window.VORATOON && VORATOON.enabled());
+    const hasDoujindesu = !!window.DOUJINDESU;
+    if (!hasVoratoon && !hasDoujindesu) return;
+
+    const btnVoratoon = document.getElementById(voratoonBtnId);
+    if (btnVoratoon) btnVoratoon.hidden = !hasVoratoon;
+    const btnDoujin = document.getElementById(doujinBtnId);
+    if (btnDoujin) btnDoujin.hidden = !hasDoujindesu;
+
     wrap.hidden = false;
     wrap.querySelectorAll('.source-tab').forEach(btn => {
-        btn.addEventListener('click', () => setHomeSource(btn.dataset.src));
+        btn.addEventListener('click', () => onSelect(btn.dataset.src));
     });
+}
+
+function initSourceTabs() {
+    initSourceTabGroup('sourceTabs', 'srcVoratoon', 'srcDoujindesu', setHomeSource);
+    initSourceTabGroup('popularSourceTabs', 'popSrcVoratoon', 'popSrcDoujindesu', setPopularSource);
+    initSourceTabGroup('popularFullSourceTabs', 'popFullSrcVoratoon', 'popFullSrcDoujindesu', setPopularSource);
+    initSourceTabGroup('filterSourceTabs', 'fltSrcVoratoon', 'fltSrcDoujindesu', setFilterSource);
 }
 document.addEventListener('DOMContentLoaded', initSourceTabs);
 
@@ -1574,8 +1732,8 @@ async function openVoratoonDetail(encodedSlug) {
                     <div class="detail-badges">
                         <span class="detail-badge primary">${escapeHtml(d.type)}</span>
                         <span class="detail-badge">${escapeHtml(d.status)}</span>
-                        ${d.rating ? `<span class="detail-badge warning">⭐ ${parseFloat(d.rating).toFixed(1)}</span>` : ''}
-                        ${d.author ? `<span class="detail-badge">✍️ ${escapeHtml(d.author)}</span>` : ''}
+                        ${d.rating ? `<span class="detail-badge warning"><i class="fas fa-star" aria-hidden="true"></i> ${parseFloat(d.rating).toFixed(1)}</span>` : ''}
+                        ${d.author ? `<span class="detail-badge"><i class="fas fa-pen-nib" aria-hidden="true"></i> ${escapeHtml(d.author)}</span>` : ''}
                     </div>
                     ${genres.length ? `<div class="detail-genres">${genres.map(g => `<span class="genre-tag">${escapeHtml(g)}</span>`).join('')}</div>` : ''}
                     <div class="detail-description">${escapeHtml(safeText(d.description, 'Tidak ada deskripsi.'))}</div>
@@ -1604,7 +1762,7 @@ async function openVoratoonDetail(encodedSlug) {
 // Detail Modal
 // =============================================
 
-async function openDetail(encodedHref) {
+async function openDetail(encodedHref, provider) {
     const href = decodeURIComponent(encodedHref);
     const mangaId = getMangaIdFromHref(href);
     if (!mangaId) {
@@ -1612,9 +1770,12 @@ async function openDetail(encodedHref) {
         return;
     }
 
+    const activeProvider = provider || state.currentProvider;
+    state.detailProvider = activeProvider;
+
     showLoading(true);
     try {
-        const detail = await fetchDetail(mangaId, state.currentProvider);
+        const detail = await fetchDetail(mangaId, activeProvider);
         if (!detail || Object.keys(detail).length === 0) {
             showToast('Detail komik tidak ditemukan.', true);
             return;
@@ -1658,9 +1819,9 @@ function renderDetailModal(detail) {
     const badges = `
         ${type ? `<span class="detail-badge primary">${type}</span>` : ''}
         ${statusBadge}
-        ${rating ? `<span class="detail-badge warning">⭐ ${rating}</span>` : ''}
-        ${author ? `<span class="detail-badge">✍️ ${author}</span>` : ''}
-        ${released ? `<span class="detail-badge">📅 ${released}</span>` : ''}
+        ${rating ? `<span class="detail-badge warning"><i class="fas fa-star" aria-hidden="true"></i> ${rating}</span>` : ''}
+        ${author ? `<span class="detail-badge"><i class="fas fa-pen-nib" aria-hidden="true"></i> ${author}</span>` : ''}
+        ${released ? `<span class="detail-badge"><i class="fas fa-calendar" aria-hidden="true"></i> ${released}</span>` : ''}
     `;
 
     const genreTags = genres.length > 0 ? `
@@ -1673,7 +1834,7 @@ function renderDetailModal(detail) {
             <h3><i class="fas fa-list"></i> Daftar Chapter (${chapters.length})</h3>
             <div class="chapter-list">
                 ${chapters.map((ch, idx) => `
-                    <div class="chapter-item" onclick="openReader('${encodeURIComponent(getMangaIdFromHref(ch.href))}', ${idx})">
+                    <div class="chapter-item" role="button" tabindex="0" onclick="openReader('${encodeURIComponent(getMangaIdFromHref(ch.href))}', ${idx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
                         <div class="chapter-info">
                             <span class="chapter-number">${ch.number != null ? `#${ch.number}` : `Ch. ${idx + 1}`}</span>
                             <span class="chapter-title">${safeText(ch.title, '')}</span>
@@ -1721,7 +1882,7 @@ async function openReader(chapterId, chapterIndex) {
     showLoading(true);
 
     try {
-        const chapter = await fetchChapter(chapterId, state.currentProvider);
+        const chapter = await fetchChapter(chapterId, state.detailProvider || state.currentProvider);
         renderReaderChapter(chapter);
         updateReaderNavButtons();
         updateReaderProgress();
@@ -1766,9 +1927,10 @@ function renderReaderChapter(chapter) {
         return;
     }
 
-    panelContainer.innerHTML = panels.map((url, i) =>
-        `<img src="${url}" alt="Page ${i + 1}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display='none'">`
-    ).join('');
+    panelContainer.innerHTML = panels.map((url, i) => {
+        const corsAttr = url.indexOf('doujin.desu.xxx/api/proxy-image') !== -1 ? ' crossorigin="anonymous"' : '';
+        return `<img src="${url}" alt="Page ${i + 1}" loading="lazy" decoding="async" referrerpolicy="no-referrer"${corsAttr} onerror="this.style.display='none'">`;
+    }).join('');
 
     const reader = document.querySelector('.reader-content');
     if (reader) reader.scrollTo({ top: 0 });
@@ -1837,7 +1999,7 @@ function changeChapter(direction) {
     }
 
     showLoading(true);
-    fetchChapter(chapterId, state.currentProvider)
+    fetchChapter(chapterId, state.detailProvider || state.currentProvider)
         .then(ch => {
             renderReaderChapter(ch);
             updateReaderNavButtons();

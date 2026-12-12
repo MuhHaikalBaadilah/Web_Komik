@@ -186,6 +186,13 @@
             }).map(mapItem);
         },
 
+        async popular() {
+            var items = await this.updates({ pages: [1, 2] });
+            return items.slice().sort(function (a, b) {
+                return (b.rating || 0) - (a.rating || 0);
+            });
+        },
+
         async detail(slug) {
             var s = cleanSlug(slug);
             var items = parseRSC(await fetchHtml(BASE + '/series/' + s));
