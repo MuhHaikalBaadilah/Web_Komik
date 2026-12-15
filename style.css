@@ -144,6 +144,7 @@ select:focus-visible,
 
 .nav-search form {
     display: flex;
+    align-items: center;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
@@ -155,8 +156,13 @@ select:focus-visible,
     border-color: var(--accent-text);
 }
 
+.nav-search .search-clear-btn {
+    margin-right: 0.45rem;
+}
+
 .nav-search input {
     flex: 1;
+    min-width: 0;
     background: transparent;
     border: none;
     color: var(--text-primary);
@@ -174,7 +180,7 @@ select:focus-visible,
     color: var(--text-secondary);
 }
 
-.nav-search button {
+.nav-search button[type="submit"] {
     background: var(--accent-primary);
     border: none;
     color: white;
@@ -185,8 +191,41 @@ select:focus-visible,
     min-height: 42px;
 }
 
-.nav-search button:hover {
+.nav-search button[type="submit"]:hover {
     background: var(--accent-hover);
+}
+
+.search-clear-btn {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-secondary);
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.search-clear-btn i {
+    color: inherit;
+    font-size: 0.82rem;
+}
+
+.search-clear-btn:hover {
+    background: rgba(229, 57, 53, 0.22);
+    color: var(--text-primary);
+}
+
+.search-clear-btn:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+    color: var(--text-primary);
 }
 
 .nav-links {
@@ -1983,8 +2022,8 @@ select:focus-visible,
     border-color: var(--accent-text);
 }
 
-.filter-search-box i,
-.filter-genre-search-box i {
+.filter-search-box > i,
+.filter-genre-search-box > i {
     color: var(--text-secondary);
     font-size: 0.88rem;
 }
@@ -1992,6 +2031,7 @@ select:focus-visible,
 .filter-search-box input,
 .filter-genre-search-box input {
     flex: 1;
+    min-width: 0;
     background: transparent;
     border: none;
     color: var(--text-primary);

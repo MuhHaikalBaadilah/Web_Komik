@@ -1082,6 +1082,7 @@ function showSection(sectionName) {
 function showHome() {
     showSection('homeSection');
     document.getElementById('searchInput').value = '';
+    syncSearchClearButton('searchInput');
     if (state.heroInterval) clearInterval(state.heroInterval);
     startHeroAutoPlay();
 }
@@ -1664,6 +1665,8 @@ function syncFilterControls() {
     if (titleInput && titleInput.value !== f.titleQuery) titleInput.value = f.titleQuery;
     const genreInput = document.getElementById('filterGenreSearch');
     if (genreInput && genreInput.value !== f.genreQuery) genreInput.value = f.genreQuery;
+    syncSearchClearButton('filterTitleInput');
+    syncSearchClearButton('filterGenreSearch');
 
     const panel = document.getElementById('filterPanel');
     const toggleBtn = document.getElementById('filterToggleBtn');
@@ -1848,6 +1851,34 @@ function applyFilter(opts) {
 
 // ----- Aksi -----
 
+const SEARCH_CLEAR_MAP = {
+    searchInput: 'navSearchClear',
+    filterTitleInput: 'filterTitleClear',
+    filterGenreSearch: 'filterGenreClear',
+};
+
+/** Sinkronkan visibilitas tombol hapus pencarian dengan isi input. */
+function syncSearchClearButton(inputId) {
+    const inp = document.getElementById(inputId);
+    const btn = document.getElementById(SEARCH_CLEAR_MAP[inputId]);
+    if (inp && btn) btn.hidden = inp.value.length === 0;
+}
+
+/** Hubungkan input pencarian dengan tombol X di sisi kanannya. */
+function bindSearchClear(inputId, onClear) {
+    const inp = document.getElementById(inputId);
+    const btn = document.getElementById(SEARCH_CLEAR_MAP[inputId]);
+    if (!inp || !btn) return;
+    syncSearchClearButton(inputId);
+    inp.addEventListener('input', () => syncSearchClearButton(inputId));
+    btn.addEventListener('click', () => {
+        inp.value = '';
+        syncSearchClearButton(inputId);
+        if (typeof onClear === 'function') onClear();
+        inp.focus();
+    });
+}
+
 function initFilterUI() {
     if (filterState.uiReady) return;
     filterState.uiReady = true;
@@ -1889,8 +1920,8 @@ function initFilterUI() {
     if (sortSel) sortSel.addEventListener('change', () => { filterState.sort = sortSel.value; applyFilter(); });
 
     const titleInp = document.getElementById('filterTitleInput');
+    let tTimer;
     if (titleInp) {
-        let tTimer;
         titleInp.addEventListener('input', () => {
             clearTimeout(tTimer);
             tTimer = setTimeout(() => {
@@ -1899,10 +1930,19 @@ function initFilterUI() {
             }, 150);
         });
     }
+    bindSearchClear('filterTitleInput', () => {
+        clearTimeout(tTimer);
+        filterState.titleQuery = '';
+        applyFilter();
+    });
 
     const genreInp = document.getElementById('filterGenreSearch');
     if (genreInp) genreInp.addEventListener('input', () => {
         filterState.genreQuery = genreInp.value.trim();
+        renderFilterChips();
+    });
+    bindSearchClear('filterGenreSearch', () => {
+        filterState.genreQuery = '';
         renderFilterChips();
     });
 
@@ -2009,6 +2049,7 @@ function searchFromFilter() {
     const keyword = filterState.genres.join(' ').trim();
     if (!keyword) return;
     document.getElementById('searchInput').value = keyword;
+    syncSearchClearButton('searchInput');
     handleSearch({ preventDefault: () => {} });
 }
 
@@ -2031,6 +2072,7 @@ function searchByGenre(genre) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    bindSearchClear('searchInput');
     // Tautan langsung, mis. https://.../Web_Komik/#filter?genre=Action,Romance
     if (applyFilterHash(location.hash)) showFilter();
 });

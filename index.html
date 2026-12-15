@@ -19,7 +19,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261215-02">
 
     <!-- Font & ikon dimuat NON-blocking (media=print -> all saat selesai), font-display=swap -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
@@ -51,6 +51,7 @@
             <div class="nav-search">
                 <form onsubmit="handleSearch(event)">
                     <input type="text" id="searchInput" placeholder="Cari judul komik..." autocomplete="off" aria-label="Cari judul komik">
+                    <button type="button" class="search-clear-btn" id="navSearchClear" aria-label="Hapus pencarian" title="Hapus pencarian" hidden><i class="fas fa-xmark" aria-hidden="true"></i></button>
                     <button type="submit" aria-label="Cari"><i class="fas fa-search"></i></button>
                 </form>
             </div>
@@ -292,6 +293,7 @@
                 <div class="filter-search-box">
                     <i class="fas fa-search" aria-hidden="true"></i>
                     <input type="text" id="filterTitleInput" placeholder="Cari judul manga..." aria-label="Cari judul komik di filter" autocomplete="off">
+                    <button type="button" class="search-clear-btn" id="filterTitleClear" aria-label="Hapus pencarian judul" title="Hapus pencarian" hidden><i class="fas fa-xmark" aria-hidden="true"></i></button>
                 </div>
                 <button type="button" class="filter-toggle-btn is-open" id="filterToggleBtn" aria-expanded="true" aria-controls="filterPanel">
                     <i class="fas fa-sliders" aria-hidden="true"></i> Filter
@@ -344,6 +346,7 @@
                     <div class="filter-genre-search-box">
                         <i class="fas fa-search" aria-hidden="true"></i>
                         <input type="text" id="filterGenreSearch" placeholder="Cari genre..." aria-label="Cari genre" autocomplete="off">
+                        <button type="button" class="search-clear-btn" id="filterGenreClear" aria-label="Hapus pencarian genre" title="Hapus pencarian" hidden><i class="fas fa-xmark" aria-hidden="true"></i></button>
                     </div>
                 </div>
 
@@ -753,6 +756,6 @@
     <script src="shinigami.js?v=20261215-01" defer></script>
     <script src="voratoon.js?v=20261215-01" defer></script>
     <script src="doujindesu.js?v=20261215-01" defer></script>
-    <script src="app.js?v=20261215-01" defer></script>
+    <script src="app.js?v=20261215-02" defer></script>
 </body>
 </html>
