@@ -76,16 +76,65 @@
         return null;
     }
 
-    // Kumpulkan teks dari semua self.__next_f.push([1,"..."]) yang berisi initialData.
+    // Kumpulkan teks dari semua self.__next_f.push([1,"..."]) yang berisi marker.
     // Literal string di-decode dengan JSON.parse (benar untuk semua escape), bukan replace manual.
-    function rscTexts(html) {
+    function rscTexts(html, marker) {
         var out = [];
+        var key = marker || 'initialData';
         var re = /self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)/g, m;
         while ((m = re.exec(html)) !== null) {
-            if (m[1].indexOf('initialData') === -1) continue;
+            if (m[1].indexOf(key) === -1) continue;
             try { out.push(JSON.parse('"' + m[1] + '"')); } catch (err) { /* lewati chunk rusak */ }
         }
         return out;
+    }
+
+    // Ekstrak data gambar panel dari payload RSC halaman chapter Voratoon.
+    function parseChapterRSC(html) {
+        var texts = rscTexts(html, 'images');
+        for (var t = 0; t < texts.length; t++) {
+            var raw = texts[t];
+            var chIdx = raw.indexOf('"chapter":{');
+            if (chIdx !== -1) {
+                var objText = balanced(raw, chIdx + '"chapter":'.length, '{', '}');
+                if (objText) {
+                    try {
+                        var ch = JSON.parse(objText);
+                        if (ch && ch.data && Array.isArray(ch.data.images)) {
+                            return ch;
+                        }
+                    } catch (err) { /* lanjut chunk berikutnya */ }
+                }
+            }
+        }
+        return null;
+    }
+
+    // Ekstrak objek initialData dari /browse (series[], seriesMeta, genres[]).
+    function parseBrowseRSC(html) {
+        var texts = rscTexts(html);
+        for (var t = 0; t < texts.length; t++) {
+            var raw = texts[t];
+            var objIdx = raw.indexOf('"initialData":{');
+            if (objIdx !== -1) {
+                var objText = balanced(raw, objIdx + '"initialData":'.length, '{', '}');
+                if (objText) {
+                    try {
+                        var obj = JSON.parse(objText);
+                        if (obj && Array.isArray(obj.series) && obj.seriesMeta) {
+                            return {
+                                items: obj.series.map(mapItem),
+                                meta: obj.seriesMeta || { total: obj.series.length, page: 1, lastPage: 1 },
+                                genres: (obj.genres || []).map(function (g) {
+                                    return (g && g.data && g.data.name) || g.name || '';
+                                }).filter(Boolean)
+                            };
+                        }
+                    } catch (err) { /* lanjut chunk */ }
+                }
+            }
+        }
+        return { items: [], meta: { total: 0, page: 1, lastPage: 1 }, genres: [] };
     }
 
     // Ekstrak payload RSC Next.js -> [objek detail] ATAU array daftar.
@@ -94,19 +143,22 @@
         for (var t = 0; t < texts.length; t++) {
             var raw = texts[t];
 
-            // initialData berbentuk objek (halaman detail seri / chapter)
+            // initialData berbentuk objek (halaman detail seri / browse)
             var objIdx = raw.indexOf('"initialData":{');
             if (objIdx !== -1) {
                 var objText = balanced(raw, objIdx + '"initialData":'.length, '{', '}');
                 if (objText) {
                     try {
                         var obj = JSON.parse(objText);
-                        var first = obj.series && obj.series[0];
-                        if (first) {
-                            var chapters = (obj.chapters || []).map(function (ch) {
-                                return { chapterIndex: (ch.data && ch.data.index) || ch.chapterIndex, id: ch.id, data: ch.data };
-                            });
-                            return [{ id: first.id, data: first.data, chapters: chapters, updatedAt: first.updatedAt }];
+                        if (Array.isArray(obj.series) && obj.series.length) {
+                            if (Array.isArray(obj.chapters) || (obj.series.length === 1 && !obj.seriesMeta)) {
+                                var first = obj.series[0];
+                                var chapters = (obj.chapters || []).map(function (ch) {
+                                    return { chapterIndex: (ch.data && ch.data.index) || ch.chapterIndex, id: ch.id, data: ch.data };
+                                });
+                                return [{ id: first.id, data: first.data, chapters: chapters, updatedAt: first.updatedAt }];
+                            }
+                            return obj.series;
                         }
                     } catch (err) { /* lanjut coba bentuk array */ }
                 }
@@ -144,7 +196,7 @@
             thumbnail: d.coverImage || d.backgroundImage || '',
             coverThumb: d.coverImage || '',
             type: fmt === 'manhwa' ? 'Manhwa' : fmt === 'manhua' ? 'Manhua' : 'Manga',
-            chapter: latestIdx ? 'Chapter ' + latestIdx : '',
+            chapter: latestIdx ? 'Chapter ' + latestIdx : (d.totalChapters ? 'Chapter ' + d.totalChapters : ''),
             rating: parseFloat(d.rating) || 0,
             genre: genres || 'General',
             year: '',
@@ -186,22 +238,118 @@
             }).map(mapItem);
         },
 
+        async browse(opts) {
+            opts = opts || {};
+            var params = [];
+            if (opts.q) params.push('q=' + encodeURIComponent(opts.q));
+            if (opts.genre) params.push('genre=' + encodeURIComponent(String(opts.genre).toLowerCase().replace(/\s+/g, '-')));
+            if (opts.format) params.push('format=' + encodeURIComponent(String(opts.format).toLowerCase()));
+            if (opts.status) params.push('status=' + encodeURIComponent(String(opts.status).toLowerCase()));
+            if (opts.sort) params.push('sort=' + encodeURIComponent(opts.sort));
+            if (opts.minimum) params.push('minimum=' + encodeURIComponent(opts.minimum));
+            params.push('page=' + encodeURIComponent(opts.page || 1));
+            var url = siteBase() + '/browse?' + params.join('&');
+            return parseBrowseRSC(await fetchHtml(url));
+        },
+
+        // Ambil 1000+ judul Voratoon sekaligus lewat gelombang paralel /browse.
+        async all(maxPages) {
+            var targetPages = maxPages || 34; // 34 * 30 = 1020 judul
+            var first = await this.browse({ page: 1, sort: 'new' });
+            var lastPage = Math.min(targetPages, (first.meta && first.meta.lastPage) || 1);
+            var out = (first.items || []).slice();
+            var seen = {};
+            for (var fi = 0; fi < out.length; fi++) {
+                var fk = out[fi].href || out[fi].title;
+                if (fk) seen[fk] = true;
+            }
+            var waveSize = 11;
+            for (var start = 2; start <= lastPage; start += waveSize) {
+                var batch = [];
+                for (var p = start; p < start + waveSize && p <= lastPage; p++) {
+                    batch.push(this.browse({ page: p, sort: 'new' }).catch(function () { return { items: [] }; }));
+                }
+                var results = await Promise.all(batch);
+                for (var r = 0; r < results.length; r++) {
+                    var items = (results[r] && results[r].items) || [];
+                    for (var j = 0; j < items.length; j++) {
+                        var k = items[j].href || items[j].title;
+                        if (k && !seen[k]) { seen[k] = true; out.push(items[j]); }
+                    }
+                }
+            }
+            return {
+                items: out,
+                meta: {
+                    total: (first.meta && first.meta.total) || out.length,
+                    page: lastPage,
+                    lastPage: (first.meta && first.meta.lastPage) || lastPage
+                },
+                genres: first.genres || []
+            };
+        },
+
+        async search(keyword, page) {
+            var res = await this.browse({ q: keyword || '', page: page || 1 });
+            return res.items || [];
+        },
+
         async popular() {
-            var items = await this.updates({ pages: [1, 2] });
-            return items.slice().sort(function (a, b) {
-                return (b.rating || 0) - (a.rating || 0);
+            var p1 = await this.browse({ sort: 'popular', page: 1 });
+            var p2 = await this.browse({ sort: 'popular', page: 2 }).catch(function () { return { items: [] }; });
+            var seen = {};
+            return (p1.items || []).concat(p2.items || []).filter(function (it) {
+                var k = it.href || it.title;
+                if (!k || seen[k]) return false;
+                seen[k] = true;
+                return true;
             });
         },
 
         async detail(slug) {
             var s = cleanSlug(slug);
-            var items = parseRSC(await fetchHtml(BASE + '/series/' + s));
+            var items = parseRSC(await fetchHtml(siteBase() + '/series/' + s));
             if (!items.length) throw new Error('Manga "' + s + '" tidak ditemukan.');
             return mapItem(items[0]);
         },
 
+        async read(chapterRef) {
+            var raw = String(chapterRef || '').trim();
+            if (!/^https?:\/\//i.test(raw) && raw.indexOf('%') !== -1) {
+                try { raw = decodeURIComponent(raw); } catch (e) { /* biarkan apa adanya */ }
+            }
+            var url;
+            if (/^https?:\/\//i.test(raw)) {
+                url = raw;
+            } else {
+                var cleanPath = raw.replace(/^\/+/, '').replace(/^voratoon\//i, '').replace(/^series\//i, '');
+                var parts = cleanPath.split('/');
+                var slug = cleanSlug(parts[0] || '');
+                var chIdx = parts[2] || parts[1] || '';
+                if (!/^[A-Za-z0-9._-]+$/.test(chIdx)) throw new Error('Chapter tidak valid.');
+                url = siteBase() + '/series/' + encodeURIComponent(slug) + '/chapter/' + encodeURIComponent(chIdx);
+            }
+            var html = await fetchHtml(url);
+            var ch = parseChapterRSC(html);
+            var images = (ch && ch.data && Array.isArray(ch.data.images)) ? ch.data.images : [];
+            var proxy = proxyBase();
+            var refParam = '&ref=' + encodeURIComponent(siteBase() + '/');
+            var panels = images.map(function (imgUrl) {
+                if (!imgUrl) return '';
+                return proxy ? (proxy + encodeURIComponent(imgUrl) + refParam) : imgUrl;
+            }).filter(Boolean);
+
+            var num = ch && (ch.chapterIndex != null ? ch.chapterIndex : '');
+            var title = (ch && ch.data && ch.data.title) || (num !== '' ? 'Chapter ' + num : 'Chapter');
+            return {
+                title: sanitize(title),
+                panel: panels
+            };
+        },
+
         // Terbuka untuk pengujian.
-        _parseRSC: parseRSC
+        _parseRSC: parseRSC,
+        _parseChapterRSC: parseChapterRSC
     };
 
     global.VORATOON = Voratoon;

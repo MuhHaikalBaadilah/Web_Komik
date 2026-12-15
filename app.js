@@ -42,6 +42,7 @@ const state = {
     heroPaused: false,
     heroLoadToken: 0,
     popularSource: 'shinigami',
+    libraryTab: 'bookmarks',
     fetchCache: {},
     lastScrollY: 0
 };
@@ -137,8 +138,38 @@ function updateBookmarkButton() {
         : '<i class="fas fa-bookmark"></i> Bookmark';
 }
 
+function recordReadingHistory(mangaId, chapterIndex, chapter) {
+    if (!mangaId || chapterIndex < 0) return;
+    const detail = state.currentDetail || {};
+    const bookmark = getBookmarkById(mangaId);
+    const title = (bookmark && bookmark.title) || detail.title || mangaId;
+    const thumbnail = (bookmark && bookmark.thumbnail) || detail.thumbnail || '';
+    const chapterTitle = (chapter && chapter.title) || `Chapter ${chapterIndex + 1}`;
+    const chapterId = (chapter && chapter.href) ? getMangaIdFromHref(chapter.href) : '';
+    const provider = state.detailProvider || state.currentProvider || 'shinigami';
+
+    const history = getReadingHistory();
+    const existing = history.findIndex(h => h.mangaId === mangaId);
+    const historyEntry = {
+        mangaId,
+        provider,
+        title,
+        thumbnail,
+        chapterIndex,
+        chapterTitle,
+        chapterId,
+        updatedAt: Date.now()
+    };
+    if (existing >= 0) history.splice(existing, 1);
+    history.unshift(historyEntry);
+    try {
+        localStorage.setItem(READING_HISTORY_KEY, JSON.stringify(history.slice(0, 20)));
+    } catch (e) { /* ignore */ }
+}
+
 function updateBookmarkProgress(mangaId, chapterIndex, chapter) {
     if (!mangaId || chapterIndex < 0) return;
+    recordReadingHistory(mangaId, chapterIndex, chapter);
     const bookmarks = getBookmarks();
     const bookmark = bookmarks.find(b => b.mangaId === mangaId);
     if (!bookmark) return;
@@ -150,23 +181,6 @@ function updateBookmarkProgress(mangaId, chapterIndex, chapter) {
     bookmark.updatedAt = Date.now();
 
     saveBookmarks(bookmarks);
-    
-    // Save reading history too
-    const history = getReadingHistory();
-    const existing = history.findIndex(h => h.mangaId === mangaId);
-    const historyEntry = {
-        mangaId,
-        title: bookmark.title,
-        thumbnail: bookmark.thumbnail,
-        chapterIndex,
-        chapterTitle: bookmark.lastChapterTitle,
-        chapterId: bookmark.lastChapterId,
-        updatedAt: Date.now()
-    };
-    if (existing >= 0) history.splice(existing, 1);
-    history.unshift(historyEntry);
-    localStorage.setItem(READING_HISTORY_KEY, JSON.stringify(history.slice(0, 20)));
-
     if (state.currentSection === 'bookmarksSection') renderBookmarks();
 }
 
@@ -251,10 +265,95 @@ function renderBookmarks() {
     }).join('');
 }
 
-function showBookmarks() {
+function renderHistoryGrid() {
+    const container = document.getElementById('historyGrid');
+    const clearBtn = document.getElementById('clearBookmarksBtn');
+    const list = getReadingHistory();
+    if (state.libraryTab === 'history' && clearBtn) {
+        clearBtn.style.display = list.length > 0 ? 'inline-flex' : 'none';
+    }
+    if (!container) return;
+
+    if (!list.length) {
+        container.innerHTML = `
+            <div class="empty-state">
+                <i class="fas fa-clock-rotate-left" aria-hidden="true"></i>
+                <p>Belum ada riwayat baca.</p>
+                <p style="font-size:0.8rem; margin-top:0.4rem; color:var(--text-secondary);">
+                    Riwayat otomatis tersimpan setiap Anda membaca chapter komik.
+                </p>
+            </div>`;
+        return;
+    }
+
+    container.innerHTML = list.map((h, i) => {
+        const title = safeText(h.title, 'Komik');
+        const chTitle = safeText(h.chapterTitle, 'Chapter');
+        const prov = h.provider || 'shinigami';
+        const srcLabel = formatSourceLabel(prov) || 'Shinigami';
+        const ago = h.updatedAt ? timeAgo(new Date(h.updatedAt).toISOString()) : '';
+        const href = prov === 'voratoon' ? '/series/' + encodeURIComponent(h.mangaId || '') : '/manga/' + encodeURIComponent(h.mangaId || '');
+        const clickHandler = prov === 'voratoon'
+            ? `openVoratoonDetail('${encodeURIComponent(h.mangaId || '')}')`
+            : `openDetail('${encodeURIComponent(href)}', '${escapeHtml(prov)}')`;
+
+        return `
+            <div class="manga-card" role="button" tabindex="0" aria-label="${escapeHtml(title)}" onclick="${clickHandler}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="animation-delay: ${i * 0.03}s">
+                <div class="manga-cover">
+                    <span class="source-badge source-${escapeHtml(prov)}">${escapeHtml(srcLabel)}</span>
+                    ${ago ? `<span class="time-badge">${ago}</span>` : ''}
+                    ${h.thumbnail
+                        ? `<img src="${escapeHtml(h.thumbnail)}" alt="${escapeHtml(title)}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.innerHTML='<div class=\\'no-image\\'><i class=\\'fas fa-book-open\\'></i></div>'">`
+                        : `<div class="no-image"><i class="fas fa-book-open" aria-hidden="true"></i></div>`}
+                </div>
+                <div class="manga-info">
+                    <div class="manga-title">${escapeHtml(title)}</div>
+                    <div class="manga-meta">
+                        <span class="manga-meta-left"><span class="manga-source-tag">${escapeHtml(srcLabel)}</span></span>
+                        <span>${escapeHtml(chTitle)}</span>
+                    </div>
+                </div>
+            </div>`;
+    }).join('');
+}
+
+function updateLibraryUI() {
+    const isHistory = state.libraryTab === 'history';
+    const heading = document.getElementById('libraryHeading');
+    const bmTab = document.getElementById('tabLibraryBookmarks');
+    const histTab = document.getElementById('tabLibraryHistory');
+    const bmGrid = document.getElementById('bookmarksGrid');
+    const histGrid = document.getElementById('historyGrid');
+
+    if (heading) {
+        heading.innerHTML = isHistory
+            ? '<i class="fas fa-clock-rotate-left" aria-hidden="true"></i> Riwayat Baca'
+            : '<i class="fas fa-bookmark" aria-hidden="true"></i> Bookmark Saya';
+    }
+    if (bmTab) bmTab.setAttribute('aria-selected', isHistory ? 'false' : 'true');
+    if (histTab) histTab.setAttribute('aria-selected', isHistory ? 'true' : 'false');
+    if (bmGrid) bmGrid.hidden = isHistory;
+    if (histGrid) histGrid.hidden = !isHistory;
+
+    if (isHistory) renderHistoryGrid();
+    else renderBookmarks();
+}
+
+function switchLibraryTab(tab) {
+    state.libraryTab = tab === 'history' ? 'history' : 'bookmarks';
     showSection('bookmarksSection');
-    renderBookmarks();
+    updateLibraryUI();
+}
+
+function showBookmarks(tab) {
+    state.libraryTab = tab === 'history' ? 'history' : 'bookmarks';
+    showSection('bookmarksSection');
+    updateLibraryUI();
     updateBookmarkBadge();
+}
+
+function showHistorySection() {
+    showBookmarks('history');
 }
 
 function clearAllBookmarks() {
@@ -264,6 +363,19 @@ function clearAllBookmarks() {
     updateBookmarkBadge();
     renderBookmarks();
     showToast('Semua bookmark dihapus.');
+}
+
+function clearAllHistory() {
+    if (getReadingHistory().length === 0) return;
+    if (!confirm('Hapus semua riwayat baca?')) return;
+    localStorage.removeItem(READING_HISTORY_KEY);
+    renderHistoryGrid();
+    showToast('Semua riwayat baca dihapus.');
+}
+
+function clearActiveLibrary() {
+    if (state.libraryTab === 'history') clearAllHistory();
+    else clearAllBookmarks();
 }
 
 async function resumeBookmark(mangaId) {
@@ -397,6 +509,11 @@ function useDoujindesu(provider) {
         && typeof window.DOUJINDESU !== 'undefined';
 }
 
+function useVoratoon(provider) {
+    return (provider || state.currentProvider) === 'voratoon'
+        && typeof window.VORATOON !== 'undefined';
+}
+
 async function fetchLatest(page = 1) {
     if (useShinigami()) {
         const data = await SHINIGAMI.latest(page);
@@ -425,6 +542,8 @@ async function fetchLatest(page = 1) {
 }
 
 async function searchManga(keyword) {
+    if (state.homeSource === 'voratoon' && useVoratoon('voratoon')) return VORATOON.search(keyword);
+    if (state.homeSource === 'doujindesu' && useDoujindesu('doujindesu')) return DOUJINDESU.search(keyword);
     if (useShinigami()) return SHINIGAMI.search(keyword);
     if (useDoujindesu()) return DOUJINDESU.search(keyword);
     const data = await apiFetch(`/search?keyword=${encodeURIComponent(keyword)}&provider=${state.currentProvider}`);
@@ -462,6 +581,7 @@ async function fetchDetail(mangaUrl, provider) {
 async function fetchChapter(chapterUrl, provider) {
     if (useShinigami(provider)) return SHINIGAMI.read(chapterUrl);
     if (useDoujindesu(provider)) return DOUJINDESU.read(chapterUrl);
+    if (useVoratoon(provider)) return VORATOON.read(chapterUrl);
     const data = await apiFetch(`/read/${encodeURIComponent(chapterUrl)}?provider=${provider || state.currentProvider}`);
     const chapters = data?.data || [];
     return chapters[0] || { title: '', panel: [] };
@@ -596,7 +716,14 @@ function timeAgo(value) {
     return d <= 30 ? d + ' hr' : '';
 }
 
-function createMangaCard(manga, index, showHot = false) {
+function formatSourceLabel(src) {
+    if (src === 'doujindesu') return 'DoujinDesu';
+    if (src === 'voratoon') return 'Voratoon';
+    if (src === 'shinigami') return 'Shinigami';
+    return '';
+}
+
+function createMangaCard(manga, index, showHot = false, showSource = false) {
     const title = safeText(manga.title, 'Unknown');
     const type = safeText(manga.type, 'Manga');
     const chapter = safeText(manga.chapter, '');
@@ -604,6 +731,8 @@ function createMangaCard(manga, index, showHot = false) {
     const status = safeText(manga.status, '');
     const href = manga.href || '';
     const year = manga.year || manga.released || '';
+    const sourceKey = manga.source || (showSource ? 'shinigami' : '');
+    const sourceLabel = showSource ? formatSourceLabel(sourceKey) : '';
 
     const statusClass = getStatusClass(status);
     const ago = timeAgo(manga.updatedAt);
@@ -621,6 +750,7 @@ function createMangaCard(manga, index, showHot = false) {
         <div class="manga-card" role="button" tabindex="0" aria-label="${title}" onclick="${cardClick}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="animation-delay: ${index * 0.03}s">
             <div class="manga-cover">
                 ${showHot ? '<span class="hot-badge">Hot</span>' : ''}
+                ${!showHot && sourceLabel ? `<span class="source-badge source-${sourceKey}">${sourceLabel}</span>` : ''}
                 ${flagHtml(type) ? `<span class="type-badge">${flagHtml(type)}${type !== 'Manga' ? type : ''}</span>` : (type ? `<span class="type-badge">${type}</span>` : '')}
                 ${ago ? `<span class="time-badge">${ago}</span>` : ''}
                 ${rating ? `<span class="rating-badge"><i class="fas fa-star" aria-hidden="true"></i> ${rating}</span>` : ''}
@@ -629,14 +759,17 @@ function createMangaCard(manga, index, showHot = false) {
             <div class="manga-info">
                 <div class="manga-title">${title}</div>
                 <div class="manga-meta">
-                    ${statusClass ? `<span class="manga-status ${statusClass}">${status}</span>` : ''}
+                    <span class="manga-meta-left">
+                        ${statusClass ? `<span class="manga-status ${statusClass}">${status}</span>` : ''}
+                        ${sourceLabel ? `<span class="manga-source-tag">${sourceLabel}</span>` : ''}
+                    </span>
                     <span>${chapter || year || type}</span>
                 </div>
             </div>
         </div>`;
 }
 
-function renderMangaGrid(containerId, items, showHot = false) {
+function renderMangaGrid(containerId, items, showHot = false, showSource = false) {
     const container = document.getElementById(containerId);
     if (!container) return;
 
@@ -644,7 +777,7 @@ function renderMangaGrid(containerId, items, showHot = false) {
         container.innerHTML = `<div class="empty-state"><i class="fas fa-book-open" aria-hidden="true"></i><p>Belum ada komik yang tersedia di daftar ini.</p><button type="button" class="btn-secondary" style="margin-top:0.75rem" onclick="showHome()">Kembali ke Beranda</button></div>`;
         return;
     }
-    container.innerHTML = items.map((item, i) => createMangaCard(item, i, showHot)).join('');
+    container.innerHTML = items.map((item, i) => createMangaCard(item, i, showHot, showSource)).join('');
 }
 
 // =============================================
@@ -916,7 +1049,7 @@ document.addEventListener('DOMContentLoaded', initHero);
 // =============================================
 
 function showSection(sectionName) {
-    const sections = ['homeSection', 'latestSection', 'searchSection', 'popularSection', 'recommendedSection', 'filterSection', 'bookmarksSection'];
+    const sections = ['homeSection', 'latestSection', 'searchSection', 'popularSection', 'recommendedSection', 'filterSection', 'bookmarksSection', 'profileSection'];
     sections.forEach(id => {
         const el = document.getElementById(id);
         if (el) el.style.display = 'none';
@@ -926,7 +1059,13 @@ function showSection(sectionName) {
     if (target) target.style.display = 'block';
 
     document.querySelectorAll('.nav-links a').forEach(link => link.classList.remove('active'));
-    const navMap = { homeSection: 0, latestSection: 1, popularSection: 2, filterSection: 3, bookmarksSection: 4 };
+    const navMap = {
+        homeSection: 0,
+        latestSection: 1,
+        popularSection: 2,
+        filterSection: 3,
+        bookmarksSection: 4
+    };
     const idx = navMap[sectionName];
     if (idx !== undefined) {
         document.querySelectorAll('.nav-links a')[idx]?.classList.add('active');
@@ -1020,17 +1159,67 @@ async function loadHome() {
     }
 }
 
+async function fetchCombinedLatest(page = 1) {
+    const tasks = [];
+    if (typeof window.SHINIGAMI !== 'undefined') {
+        tasks.push(
+            SHINIGAMI.latest(page).then(res => ({
+                items: (res && Array.isArray(res.data) ? res.data : []).map(m => Object.assign({ source: 'shinigami' }, m)),
+                totalPages: (res && res.length_page) || 1
+            }))
+        );
+    }
+    if (typeof window.VORATOON !== 'undefined' && VORATOON.enabled()) {
+        tasks.push(
+            VORATOON.updates({ page }).then(items => ({
+                items: Array.isArray(items) ? items : [],
+                totalPages: Array.isArray(items) && items.length > 0 ? page + 1 : page
+            }))
+        );
+    }
+    if (typeof window.DOUJINDESU !== 'undefined') {
+        tasks.push(
+            DOUJINDESU.latest(page, 24).then(res => ({
+                items: res && Array.isArray(res.data) ? res.data : [],
+                totalPages: (res && res.length_page) || 1
+            }))
+        );
+    }
+
+    if (!tasks.length) {
+        const items = await fetchLatest(page);
+        return { items, totalPages: state.latestTotalPages || 1 };
+    }
+
+    const settled = await Promise.allSettled(tasks);
+    const merged = [];
+    let maxPages = 1;
+    settled.forEach(r => {
+        if (r.status !== 'fulfilled' || !r.value) return;
+        if (r.value.totalPages > maxPages) maxPages = r.value.totalPages;
+        r.value.items.forEach(item => merged.push(item));
+    });
+
+    merged.sort((a, b) => {
+        const ta = a && a.updatedAt ? Date.parse(a.updatedAt) : 0;
+        const tb = b && b.updatedAt ? Date.parse(b.updatedAt) : 0;
+        return (isNaN(tb) ? 0 : tb) - (isNaN(ta) ? 0 : ta);
+    });
+
+    return { items: merged, totalPages: maxPages };
+}
+
 async function loadLatestGrid() {
     showLoading(true);
     try {
-        // fetchLatest() sudah mengembalikan ARRAY + mengisi state.latestTotalPages.
-        const comics = await fetchLatest(state.latestPage);
+        const { items, totalPages } = await fetchCombinedLatest(state.latestPage);
+        state.latestTotalPages = totalPages || 1;
 
         document.getElementById('pageInfo').textContent = `Hal ${state.latestPage} / ${state.latestTotalPages}`;
         document.getElementById('prevPage').disabled = state.latestPage <= 1;
         document.getElementById('nextPage').disabled = state.latestPage >= state.latestTotalPages;
 
-        renderMangaGrid('latestFullGrid', comics);
+        renderMangaGrid('latestFullGrid', items, false, true);
     } catch (err) {
         console.error('Latest load error:', err);
         renderMangaGrid('latestFullGrid', []);
@@ -1105,27 +1294,38 @@ async function loadRecommendedGrid() {
 // hash URL (#filter?genre=Action,Romance&type=Manhwa) agar bisa dibagikan.
 
 const FILTER_PAGE_SIZE = 24;
-const FILTER_VISIBLE_CHIPS = 16;
+const FILTER_VISIBLE_CHIPS = 12;
 const FILTER_DEFAULT_GENRES = ['Action', 'Romance', 'Comedy', 'Fantasy', 'Drama', 'Adventure',
     'Horror', 'Martial Arts', 'School Life', 'Sci-Fi', 'Mystery', 'Sports'];
-const FILTER_DEFAULT_TYPES = ['Manga', 'Manhwa', 'Manhua'];
+const FILTER_DEFAULT_TYPES = ['Manhwa', 'Manga', 'Manhua'];
 const FILTER_SORTS = ['latest', 'popular', 'rating'];
 const FILTER_FAR = 1e9; // urutan "tidak ada" (taruh paling akhir)
 
 const filterState = {
     source: 'shinigami',
+    titleQuery: '',
+    genreQuery: '',
     genres: [],
     type: '',
     status: '',
+    minChapters: 0,
     sort: 'latest',
     mode: 'all',
+    panelOpen: true,
     shown: FILTER_PAGE_SIZE,
     showAllChips: false,
     pool: null,
     pools: {},
     poolPromises: {},
+    voratoonBrowse: { key: '', items: [], total: 0, page: 1, lastPage: 1, genres: [], cache: {} },
     uiReady: false
 };
+
+function itemChapterNum(m) {
+    const raw = String((m && m.chapter) || '');
+    const mNum = raw.match(/\d+(?:\.\d+)?/);
+    return mNum ? parseFloat(mNum[0]) : 0;
+}
 
 function normKey(s) {
     return String(s || '').trim().toLowerCase();
@@ -1153,15 +1353,23 @@ async function loadFilterPool(sourceOverride) {
                 jobs.push({ kind: 'l', page: 2, stride: 24, req: DOUJINDESU.latest(2, 24).then(r => r.data || []) });
                 jobs.push({ kind: 'p', page: 1, stride: 24, req: DOUJINDESU.popular(24) });
             } else if (src === 'voratoon' && typeof window.VORATOON !== 'undefined' && VORATOON.enabled()) {
-                jobs.push({ kind: 'l', page: 1, stride: 40, req: VORATOON.updates({ pages: [1, 2, 3] }) });
-                jobs.push({ kind: 'p', page: 1, stride: 40, req: VORATOON.popular() });
+                const res = await VORATOON.all(34); // ~1.020 judul awal (total 10.905 di server)
+                const vb = filterState.voratoonBrowse;
+                vb.genres = res.genres || [];
+                vb.total = (res.meta && res.meta.total) || (res.items ? res.items.length : 0);
+                vb.page = (res.meta && res.meta.page) || 34;
+                vb.lastPage = (res.meta && res.meta.lastPage) || vb.page;
+                vb.items = res.items || [];
+                vb.key = voratoonFilterKey();
+                vb.cache[vb.key] = { items: vb.items.slice(), total: vb.total, page: vb.page, lastPage: vb.lastPage };
+                const pool = vb.items.map((m, i) => Object.assign({}, m, { _l: i, _p: i }));
+                if (!pool.length) throw new Error('Kolam judul kosong');
+                filterState.pools[src] = pool;
+                if (filterState.source === src) filterState.pool = pool;
+                return pool;
             } else if (useShinigami('shinigami')) {
-                for (let p = 1; p <= 3; p++) {
-                    jobs.push({ kind: 'l', page: p, stride: 24, req: SHINIGAMI.list(`page=${p}&page_size=24&sort=latest&sort_order=desc`) });
-                }
-                for (let p = 1; p <= 2; p++) {
-                    jobs.push({ kind: 'p', page: p, stride: 24, req: SHINIGAMI.list(`page=${p}&page_size=24&sort=rating&sort_order=desc`) });
-                }
+                jobs.push({ kind: 'l', page: 1, stride: 1000, req: SHINIGAMI.all('latest') });
+                jobs.push({ kind: 'p', page: 1, stride: 100, req: SHINIGAMI.list('offset=0&limit=100&sort=rank&sort_order=asc') });
             } else {
                 jobs.push({ kind: 'l', page: 1, stride: 24, req: fetchLatest(1) });
                 jobs.push({ kind: 'p', page: 1, stride: 24, req: fetchPopular() });
@@ -1205,6 +1413,12 @@ function getFilterFacets() {
     const isDoujin = filterState.source === 'doujindesu';
     const defaultTypes = isDoujin ? ['Doujinshi', 'Manga', 'Manhwa'] : FILTER_DEFAULT_TYPES;
     const typeMap = new Map(defaultTypes.map(t => [normKey(t), t]));
+    if (filterState.source === 'voratoon' && filterState.voratoonBrowse.genres.length) {
+        filterState.voratoonBrowse.genres.forEach(name => {
+            const k = normKey(name);
+            if (!genreMap.has(k)) genreMap.set(k, { name, count: 0 });
+        });
+    }
     pool.forEach(m => {
         itemGenres(m).forEach(name => {
             const k = normKey(name);
@@ -1222,10 +1436,81 @@ function getFilterFacets() {
     return { genres, types: Array.from(typeMap.values()) };
 }
 
+function voratoonFilterKey() {
+    const f = filterState;
+    return JSON.stringify({
+        q: f.titleQuery || '',
+        g: f.genres[0] || '',
+        t: f.type || '',
+        s: f.status || '',
+        m: f.minChapters || 0,
+        o: f.sort || 'latest'
+    });
+}
+
+async function fetchVoratoonBrowse(page, append) {
+    const f = filterState;
+    const vb = f.voratoonBrowse;
+    const key = voratoonFilterKey();
+    if (!append && vb.cache[key]) {
+        const c = vb.cache[key];
+        vb.key = key;
+        vb.items = c.items.slice();
+        vb.total = c.total;
+        vb.page = c.page;
+        vb.lastPage = c.lastPage;
+        renderFilterResults(false);
+        return;
+    }
+    if (!append) renderFilterStatus('loading');
+    const moreBtn = document.getElementById('filterLoadMore');
+    if (append && moreBtn) { moreBtn.disabled = true; moreBtn.textContent = 'Memuat halaman berikutnya...'; }
+
+    try {
+        const res = await VORATOON.browse({
+            q: f.titleQuery,
+            genre: f.genres[0] || '',
+            format: f.type,
+            status: f.status,
+            minimum: f.minChapters || 0,
+            sort: f.sort === 'latest' ? 'new' : f.sort,
+            page: page || 1
+        });
+        if (f.source !== 'voratoon' || voratoonFilterKey() !== key) return;
+        if (res.genres && res.genres.length && !vb.genres.length) vb.genres = res.genres;
+        const incoming = res.items || [];
+        if (append) {
+            const seen = new Set(vb.items.map(x => x.href || x.title));
+            incoming.forEach(it => {
+                const k = it.href || it.title;
+                if (k && !seen.has(k)) { seen.add(k); vb.items.push(it); }
+            });
+        } else {
+            vb.items = incoming;
+        }
+        vb.key = key;
+        vb.total = (res.meta && res.meta.total) || vb.items.length;
+        vb.page = (res.meta && res.meta.page) || page || 1;
+        vb.lastPage = (res.meta && res.meta.lastPage) || vb.page;
+        vb.cache[key] = { items: vb.items.slice(), total: vb.total, page: vb.page, lastPage: vb.lastPage };
+        renderFilterChips();
+        renderFilterResults(append);
+    } catch (err) {
+        console.error('Voratoon browse error:', err);
+        if (f.source === 'voratoon' && !append) renderFilterStatus('error');
+        else showToast('Gagal memuat halaman berikutnya dari Voratoon.', true);
+    } finally {
+        if (moreBtn) moreBtn.disabled = false;
+    }
+}
+
 function getFilteredItems() {
     const f = filterState;
     const sel = f.genres.map(normKey);
+    const tq = normKey(f.titleQuery);
+    const minCh = Number(f.minChapters) || 0;
     const items = (f.pool || []).filter(m => {
+        if (tq && !normKey(m.title).includes(tq)) return false;
         if (sel.length) {
             const have = itemGenres(m).map(normKey);
             const ok = f.mode === 'any'
@@ -1235,6 +1520,7 @@ function getFilteredItems() {
         }
         if (f.type && normKey(m.type) !== normKey(f.type)) return false;
         if (f.status && !normKey(m.status).includes(normKey(f.status))) return false;
+        if (minCh > 0 && itemChapterNum(m) < minCh) return false;
         return true;
     });
     if (f.sort === 'rating') {
@@ -1253,9 +1539,11 @@ function filterToHash() {
     const f = filterState;
     const p = new URLSearchParams();
     if (f.source && f.source !== 'shinigami') p.set('source', f.source);
+    if (f.titleQuery) p.set('q', f.titleQuery);
     if (f.genres.length) p.set('genre', f.genres.join(','));
     if (f.type) p.set('type', f.type);
     if (f.status) p.set('status', f.status);
+    if (f.minChapters > 0) p.set('minCh', String(f.minChapters));
     if (f.sort !== 'latest') p.set('sort', f.sort);
     if (f.mode !== 'all') p.set('mode', f.mode);
     const qs = p.toString();
@@ -1274,9 +1562,11 @@ function applyFilterHash(hash) {
     const src = p.get('source');
     f.source = ['shinigami', 'voratoon', 'doujindesu'].includes(src) ? src : 'shinigami';
     f.pool = f.pools[f.source] || null;
+    f.titleQuery = (p.get('q') || '').slice(0, 80);
     f.genres = (p.get('genre') || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 8);
     f.type = (p.get('type') || '').slice(0, 30);
     f.status = ['ongoing', 'completed'].includes(p.get('status')) ? p.get('status') : '';
+    f.minChapters = parseInt(p.get('minCh') || '0', 10) || 0;
     f.sort = FILTER_SORTS.includes(p.get('sort')) ? p.get('sort') : 'latest';
     f.mode = p.get('mode') === 'any' ? 'any' : 'all';
     return true;
@@ -1288,16 +1578,27 @@ function renderFilterChips() {
     const box = document.getElementById('filterChips');
     if (!box) return;
     const { genres } = getFilterFacets();
-    const list = genres.slice();
+    let list = genres.slice();
     filterState.genres.forEach(n => {
         if (!list.some(g => normKey(g.name) === normKey(n))) list.push({ name: n, count: 0 });
     });
+    const gq = normKey(filterState.genreQuery);
+    if (gq) {
+        list = list.filter(g => normKey(g.name).includes(gq));
+    }
     const selected = new Set(filterState.genres.map(normKey));
-    const visible = filterState.showAllChips
+    const visible = (filterState.showAllChips || gq)
         ? list
         : list.filter((g, i) => i < FILTER_VISIBLE_CHIPS || selected.has(normKey(g.name)));
 
     box.textContent = '';
+    if (!visible.length) {
+        const empty = document.createElement('span');
+        empty.style.fontSize = '0.8rem';
+        empty.style.color = 'var(--text-secondary)';
+        empty.textContent = 'Genre tidak ditemukan.';
+        box.appendChild(empty);
+    }
     visible.forEach(g => {
         const on = selected.has(normKey(g.name));
         const b = document.createElement('button');
@@ -1318,42 +1619,104 @@ function renderFilterChips() {
     const more = document.getElementById('filterMore');
     if (more) {
         const hidden = list.length - visible.length;
-        more.hidden = !(filterState.showAllChips || hidden > 0);
-        more.textContent = filterState.showAllChips ? 'Tampilkan lebih sedikit' : `Tampilkan semua genre (${list.length})`;
+        more.hidden = !!gq || !(filterState.showAllChips || hidden > 0);
+        more.textContent = filterState.showAllChips ? 'Tampilkan lebih sedikit' : `+${hidden} lainnya`;
         more.setAttribute('aria-expanded', filterState.showAllChips ? 'true' : 'false');
     }
 }
 
 function syncFilterControls() {
     const f = filterState;
-    const typeSel = document.getElementById('filterType');
-    if (typeSel) {
+    const typeBox = document.getElementById('filterTypeButtons');
+    if (typeBox) {
         const { types } = getFilterFacets();
         const opts = types.slice();
         if (f.type && !opts.some(t => normKey(t) === normKey(f.type))) opts.push(f.type);
-        typeSel.textContent = '';
-        const all = document.createElement('option');
-        all.value = '';
-        all.textContent = 'Semua';
-        typeSel.appendChild(all);
-        opts.forEach(t => {
-            const o = document.createElement('option');
-            o.value = t;
-            o.textContent = t;
-            typeSel.appendChild(o);
-        });
-        const match = opts.find(t => normKey(t) === normKey(f.type));
-        typeSel.value = match || '';
+        typeBox.textContent = '';
+        const makeBtn = (label, val) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'filter-opt-btn' + (normKey(f.type) === normKey(val) ? ' active' : '');
+            b.dataset.value = val;
+            b.textContent = label;
+            return b;
+        };
+        typeBox.appendChild(makeBtn('Semua', ''));
+        opts.forEach(t => typeBox.appendChild(makeBtn(t, t)));
     }
-    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
-    set('filterStatus', f.status);
-    set('filterSort', f.sort);
-    set('filterMode', f.mode);
 
-    const modeField = document.getElementById('filterMode');
-    if (modeField) modeField.disabled = f.genres.length < 2;
+    const syncGroup = (id, curVal) => {
+        const grp = document.getElementById(id);
+        if (!grp) return;
+        grp.querySelectorAll('.filter-opt-btn').forEach(btn => {
+            const active = String(btn.dataset.value || '') === String(curVal || '');
+            btn.classList.toggle('active', active);
+            if (id === 'filterModeButtons') btn.disabled = f.genres.length < 2;
+        });
+    };
+    syncGroup('filterStatusButtons', f.status);
+    syncGroup('filterMinChButtons', String(f.minChapters || 0));
+    syncGroup('filterModeButtons', f.mode);
+
+    const sortEl = document.getElementById('filterSort');
+    if (sortEl) sortEl.value = f.sort;
+    const titleInput = document.getElementById('filterTitleInput');
+    if (titleInput && titleInput.value !== f.titleQuery) titleInput.value = f.titleQuery;
+    const genreInput = document.getElementById('filterGenreSearch');
+    if (genreInput && genreInput.value !== f.genreQuery) genreInput.value = f.genreQuery;
+
+    const panel = document.getElementById('filterPanel');
+    const toggleBtn = document.getElementById('filterToggleBtn');
+    if (panel) panel.hidden = !f.panelOpen;
+    if (toggleBtn) {
+        toggleBtn.classList.toggle('is-open', !!f.panelOpen);
+        toggleBtn.setAttribute('aria-expanded', f.panelOpen ? 'true' : 'false');
+    }
+
     const reset = document.getElementById('filterReset');
-    if (reset) reset.hidden = !(f.genres.length || f.type || f.status || f.sort !== 'latest' || f.mode !== 'all');
+    if (reset) {
+        reset.hidden = !(f.titleQuery || f.genreQuery || f.genres.length || f.type || f.status || f.minChapters > 0 || f.sort !== 'latest' || f.mode !== 'all');
+    }
+}
+
+function createFilterRowCard(manga, index) {
+    const title = safeText(manga.title, 'Unknown');
+    const type = safeText(manga.type, 'Manga');
+    const status = safeText(manga.status, 'Ongoing');
+    const chapter = safeText(manga.chapter, '');
+    const rating = manga.rating ? parseFloat(manga.rating).toFixed(1) : '0.0';
+    const desc = safeText(manga.description, 'Belum ada sinopsis.');
+    const ago = timeAgo(manga.updatedAt);
+    const href = manga.href || '';
+    const srcKey = manga.source || filterState.source || 'shinigami';
+    const srcLabel = formatSourceLabel(srcKey) || 'Shinigami';
+    const coverHtml = coverImgTag(manga, null, title, '', '', { portrait: true, w: 260 });
+
+    const cardClick = srcKey === 'voratoon'
+        ? `openVoratoonDetail('${encodeURIComponent(getMangaIdFromHref(href))}')`
+        : srcKey === 'doujindesu'
+            ? `openDetail('${encodeURIComponent(href)}', 'doujindesu')`
+            : `openDetail('${encodeURIComponent(href)}')`;
+
+    return `
+        <div class="filter-card-row" role="button" tabindex="0" aria-label="${escapeHtml(title)}" onclick="${cardClick}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="animation-delay:${index * 0.02}s">
+            <div class="filter-card-cover">${coverHtml}</div>
+            <div class="filter-card-body">
+                <div>
+                    <div class="filter-card-title">${escapeHtml(title)}</div>
+                    <div class="filter-card-meta">${escapeHtml(type)} · ${escapeHtml(status)}</div>
+                    <div class="filter-card-stats">
+                        <span class="filter-card-rating"><i class="fas fa-star" aria-hidden="true"></i> ${rating}</span>
+                        <span class="manga-source-tag">${escapeHtml(srcLabel)}</span>
+                    </div>
+                </div>
+                <p class="filter-card-desc">${escapeHtml(desc)}</p>
+                <div class="filter-card-bottom">
+                    <span>${escapeHtml(chapter || type)}</span>
+                    ${ago ? `<span class="filter-card-time">· ${escapeHtml(ago)}</span>` : ''}
+                </div>
+            </div>
+        </div>`;
 }
 
 function renderFilterResults(append) {
@@ -1363,19 +1726,39 @@ function renderFilterResults(append) {
     const moreBtn = document.getElementById('filterLoadMore');
     if (!grid) return;
 
-    const items = getFilteredItems();
+    const isVoratoonBrowse = filterState.source === 'voratoon' && typeof window.VORATOON !== 'undefined' && VORATOON.enabled();
     const f = filterState;
+    const vb = f.voratoonBrowse;
+    let items;
+    if (isVoratoonBrowse) {
+        const extraGenres = f.genres.slice(1).map(normKey);
+        items = extraGenres.length
+            ? (vb.items || []).filter(m => {
+                const have = itemGenres(m).map(normKey);
+                return f.mode === 'any'
+                    ? f.genres.map(normKey).some(s => have.includes(s))
+                    : extraGenres.every(s => have.includes(s));
+            })
+            : (vb.items || []);
+    } else {
+        items = getFilteredItems();
+    }
 
     if (summary) {
         const parts = [];
         if (f.genres.length) parts.push(f.genres.join(f.mode === 'any' ? ' atau ' : ' + '));
         if (f.type) parts.push(f.type);
         if (f.status) parts.push(f.status === 'ongoing' ? 'Ongoing' : 'Completed');
-        summary.textContent = `${items.length} judul ditemukan` + (parts.length ? ` untuk ${parts.join(' · ')}` : '');
+        const totalLabel = isVoratoonBrowse ? (vb.total || items.length).toLocaleString('id-ID') : items.length.toLocaleString('id-ID');
+        summary.textContent = `${totalLabel} judul ditemukan` + (parts.length ? ` untuk ${parts.join(' · ')}` : '');
     }
     if (note) {
-        const n = (f.pool || []).length;
-        note.textContent = `Disaring dari ${n} judul terbaru dan terpopuler. Tidak menemukan yang dicari? Pakai kolom pencarian di atas.`;
+        if (isVoratoonBrowse) {
+            note.textContent = `Menampilkan ${items.length} dari ${(vb.total || items.length).toLocaleString('id-ID')} judul Voratoon (halaman ${vb.page} / ${vb.lastPage}).`;
+        } else {
+            const n = (f.pool || []).length;
+            note.textContent = `Disaring dari ${n.toLocaleString('id-ID')} judul yang dimuat. Tidak menemukan yang dicari? Pakai kolom pencarian di atas.`;
+        }
     }
 
     if (!items.length) {
@@ -1399,18 +1782,27 @@ function renderFilterResults(append) {
         return;
     }
 
-    const shown = Math.min(f.shown, items.length);
+    const shown = isVoratoonBrowse ? items.length : Math.min(f.shown, items.length);
     if (append) {
-        const from = grid.querySelectorAll('.manga-card').length;
+        const from = grid.querySelectorAll('.filter-card-row').length;
         grid.insertAdjacentHTML('beforeend',
-            items.slice(from, shown).map((m, i) => createMangaCard(m, i)).join(''));
+            items.slice(from, shown).map((m, i) => createFilterRowCard(m, i)).join(''));
     } else {
-        grid.innerHTML = items.slice(0, shown).map((m, i) => createMangaCard(m, i % FILTER_PAGE_SIZE)).join('');
+        grid.innerHTML = items.slice(0, shown).map((m, i) => createFilterRowCard(m, i % FILTER_PAGE_SIZE)).join('');
     }
     if (moreBtn) {
-        const left = items.length - shown;
-        moreBtn.hidden = left <= 0;
-        moreBtn.textContent = `Muat lebih banyak (${left} lagi)`;
+        if (isVoratoonBrowse) {
+            const hasMore = vb.page < vb.lastPage;
+            moreBtn.hidden = !hasMore;
+            if (hasMore) {
+                const rem = Math.max(0, (vb.total || 0) - items.length);
+                moreBtn.textContent = `Muat lebih banyak (${rem.toLocaleString('id-ID')} lagi · Hal ${vb.page + 1}/${vb.lastPage})`;
+            }
+        } else {
+            const left = items.length - shown;
+            moreBtn.hidden = left <= 0;
+            moreBtn.textContent = `Muat lebih banyak (${left} lagi)`;
+        }
     }
 }
 
@@ -1447,6 +1839,10 @@ function applyFilter(opts) {
     syncFilterHash();
     renderFilterChips();
     syncFilterControls();
+    if (filterState.source === 'voratoon' && typeof window.VORATOON !== 'undefined' && VORATOON.enabled()) {
+        fetchVoratoonBrowse(1, false);
+        return;
+    }
     renderFilterResults(false);
 }
 
@@ -1473,14 +1869,48 @@ function initFilterUI() {
         });
     }
 
-    const bind = (id, key) => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('change', () => { filterState[key] = el.value; applyFilter(); });
+    const bindOptGroup = (id, key, isNum) => {
+        const box = document.getElementById(id);
+        if (!box) return;
+        box.addEventListener('click', e => {
+            const btn = e.target.closest('.filter-opt-btn');
+            if (!btn || btn.disabled) return;
+            const val = btn.dataset.value != null ? btn.dataset.value : '';
+            filterState[key] = isNum ? (parseInt(val, 10) || 0) : val;
+            applyFilter();
+        });
     };
-    bind('filterMode', 'mode');
-    bind('filterType', 'type');
-    bind('filterStatus', 'status');
-    bind('filterSort', 'sort');
+    bindOptGroup('filterTypeButtons', 'type', false);
+    bindOptGroup('filterStatusButtons', 'status', false);
+    bindOptGroup('filterMinChButtons', 'minChapters', true);
+    bindOptGroup('filterModeButtons', 'mode', false);
+
+    const sortSel = document.getElementById('filterSort');
+    if (sortSel) sortSel.addEventListener('change', () => { filterState.sort = sortSel.value; applyFilter(); });
+
+    const titleInp = document.getElementById('filterTitleInput');
+    if (titleInp) {
+        let tTimer;
+        titleInp.addEventListener('input', () => {
+            clearTimeout(tTimer);
+            tTimer = setTimeout(() => {
+                filterState.titleQuery = titleInp.value.trim();
+                applyFilter();
+            }, 150);
+        });
+    }
+
+    const genreInp = document.getElementById('filterGenreSearch');
+    if (genreInp) genreInp.addEventListener('input', () => {
+        filterState.genreQuery = genreInp.value.trim();
+        renderFilterChips();
+    });
+
+    const toggleBtn = document.getElementById('filterToggleBtn');
+    if (toggleBtn) toggleBtn.addEventListener('click', () => {
+        filterState.panelOpen = !filterState.panelOpen;
+        syncFilterControls();
+    });
 
     const more = document.getElementById('filterMore');
     if (more) more.addEventListener('click', () => {
@@ -1490,6 +1920,11 @@ function initFilterUI() {
 
     const loadMore = document.getElementById('filterLoadMore');
     if (loadMore) loadMore.addEventListener('click', () => {
+        if (filterState.source === 'voratoon' && typeof window.VORATOON !== 'undefined' && VORATOON.enabled()) {
+            const vb = filterState.voratoonBrowse;
+            if (vb.page < vb.lastPage) fetchVoratoonBrowse(vb.page + 1, true);
+            return;
+        }
         filterState.shown += FILTER_PAGE_SIZE;
         renderFilterResults(true);
     });
@@ -1499,7 +1934,17 @@ function initFilterUI() {
 }
 
 function resetFilter() {
-    Object.assign(filterState, { genres: [], type: '', status: '', sort: 'latest', mode: 'all', shown: FILTER_PAGE_SIZE });
+    Object.assign(filterState, {
+        titleQuery: '',
+        genreQuery: '',
+        genres: [],
+        type: '',
+        status: '',
+        minChapters: 0,
+        sort: 'latest',
+        mode: 'all',
+        shown: FILTER_PAGE_SIZE
+    });
     applyFilter();
 }
 
@@ -1656,6 +2101,21 @@ async function setHomeSource(src) {
         if (state.homeLatest) renderMangaGrid('latestGrid', state.homeLatest);
         return;
     }
+    if (src === 'all') {
+        grid.innerHTML = '<div class="empty-state"><p>Memuat gabungan komik terbaru dari semua sumber...</p></div>';
+        try {
+            const res = await once('all:latest', () => fetchCombinedLatest(1));
+            const items = ((res && res.items) || []).slice(0, 12);
+            if (state.homeSource !== 'all') return;
+            if (!items.length) throw new Error('kosong');
+            renderMangaGrid('latestGrid', items, false, true);
+        } catch (err) {
+            console.error('Combined latest error:', err);
+            if (state.homeSource !== 'all') return;
+            grid.innerHTML = '<div class="empty-state"><p>Gagal memuat gabungan komik terbaru.</p><button type="button" class="btn-secondary" style="margin-top:0.75rem" onclick="state.homeSource=\'\';setHomeSource(\'all\')">Coba Lagi</button></div>';
+        }
+        return;
+    }
     if (src === 'doujindesu') {
         grid.innerHTML = '<div class="empty-state"><p>Memuat daftar komik terbaru dari DoujinDesu...</p></div>';
         try {
@@ -1663,7 +2123,7 @@ async function setHomeSource(src) {
             const items = (res && res.data) || [];
             if (state.homeSource !== 'doujindesu') return;
             if (!items.length) throw new Error('kosong');
-            renderMangaGrid('latestGrid', items);
+            renderMangaGrid('latestGrid', items, false, true);
         } catch (err) {
             console.error('DoujinDesu error:', err);
             if (state.homeSource !== 'doujindesu') return;
@@ -1710,19 +2170,27 @@ function initSourceTabs() {
 }
 document.addEventListener('DOMContentLoaded', initSourceTabs);
 
-// Detail Voratoon: daftar chapter membuka halaman chapter di voratoon.com (tab baru),
-// karena pembaca bawaan belum bisa mengurai gambar halaman Voratoon.
+// Detail Voratoon: daftar chapter membuka reader bawaan (VORATOON.read).
 async function openVoratoonDetail(encodedSlug) {
     const slug = decodeURIComponent(encodedSlug);
     showLoading(true);
     try {
         const d = await VORATOON.detail(slug);
-        state.currentDetail = null;
-        state.currentMangaUrl = '';
-        state.currentChapters = [];
         const title = safeText(d.title, 'Unknown');
         const genres = d.genre ? d.genre.split(',').map(g => g.trim()).filter(Boolean) : [];
-        const chapters = d.chapters || [];
+        const chapters = (d.chapters || []).map(ch => ({
+            title: ch.title || ('Chapter ' + ch.index),
+            number: ch.index,
+            href: slug + '/chapter/' + ch.index,
+            date: ''
+        }));
+
+        state.currentDetail = d;
+        state.currentMangaUrl = slug;
+        state.detailProvider = 'voratoon';
+        state.currentChapters = chapters;
+        state.currentChapterIndex = chapters.length > 0 ? 0 : -1;
+
         const coverHtml = coverImgTag(d, null, title, 'detail-no-image', '', { portrait: true, w: 400 });
         document.getElementById('detailContent').innerHTML = `
             <div class="detail-header">
@@ -1735,18 +2203,18 @@ async function openVoratoonDetail(encodedSlug) {
                         ${d.rating ? `<span class="detail-badge warning"><i class="fas fa-star" aria-hidden="true"></i> ${parseFloat(d.rating).toFixed(1)}</span>` : ''}
                         ${d.author ? `<span class="detail-badge"><i class="fas fa-pen-nib" aria-hidden="true"></i> ${escapeHtml(d.author)}</span>` : ''}
                     </div>
-                    ${genres.length ? `<div class="detail-genres">${genres.map(g => `<span class="genre-tag">${escapeHtml(g)}</span>`).join('')}</div>` : ''}
+                    ${genres.length ? `<div class="detail-genres">${genres.map(g => `<button type="button" class="genre-tag" onclick="searchByGenre('${escapeHtml(g).replace(/'/g, "\\'")}')">${escapeHtml(g)}</button>`).join('')}</div>` : ''}
                     <div class="detail-description">${escapeHtml(safeText(d.description, 'Tidak ada deskripsi.'))}</div>
                 </div>
             </div>
             <div class="chapter-section">
                 <h3><i class="fas fa-list"></i> Daftar Chapter (${chapters.length})</h3>
                 <div class="chapter-list">
-                    ${chapters.map(ch => `
-                        <a class="chapter-item is-link" href="${escapeHtml(ch.url)}" target="_blank" rel="noopener noreferrer">
-                            <div class="chapter-info"><span class="chapter-number">#${escapeHtml(String(ch.index))}</span><span class="chapter-title">${escapeHtml(ch.title)}</span></div>
-                            <span class="chapter-date"><i class="fas fa-arrow-up-right-from-square"></i></span>
-                        </a>`).join('') || '<div class="empty-state"><p>Belum ada chapter.</p></div>'}
+                    ${chapters.map((ch, idx) => `
+                        <div class="chapter-item" role="button" tabindex="0" onclick="openReader('${encodeURIComponent(ch.href)}', ${idx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
+                            <div class="chapter-info"><span class="chapter-number">#${escapeHtml(String(ch.number))}</span><span class="chapter-title">${escapeHtml(ch.title)}</span></div>
+                            <span class="chapter-date"><i class="fas fa-book-open" aria-hidden="true"></i></span>
+                        </div>`).join('') || '<div class="empty-state"><p>Belum ada chapter.</p></div>'}
                 </div>
             </div>`;
         showModal('detailModal');
@@ -1876,6 +2344,7 @@ async function openReader(chapterId, chapterIndex) {
         showToast('ID chapter tidak valid.', true);
         return;
     }
+    try { chapterId = decodeURIComponent(chapterId); } catch (e) { /* biarkan apa adanya */ }
 
     state.isReaderOpen = true;
     showModal('readerModal');
@@ -1889,8 +2358,9 @@ async function openReader(chapterId, chapterIndex) {
 
         // Auto-save bookmark & history
         const mangaId = state.currentMangaUrl;
-        if (mangaId && isBookmarked(mangaId)) {
-            updateBookmarkProgress(mangaId, state.currentChapterIndex, chapter);
+        if (mangaId) {
+            if (isBookmarked(mangaId)) updateBookmarkProgress(mangaId, state.currentChapterIndex, chapter);
+            else recordReadingHistory(mangaId, state.currentChapterIndex, chapter);
         }
     } catch (err) {
         console.error('Reader error:', err);
@@ -1927,8 +2397,10 @@ function renderReaderChapter(chapter) {
         return;
     }
 
+    const vProxy = (window.KOMIKUNOW_CONFIG && window.KOMIKUNOW_CONFIG.VORATOON_PROXY) || '';
     panelContainer.innerHTML = panels.map((url, i) => {
-        const corsAttr = url.indexOf('doujin.desu.xxx/api/proxy-image') !== -1 ? ' crossorigin="anonymous"' : '';
+        const needsCors = url.indexOf('doujin.desu.xxx/api/proxy-image') !== -1 || (vProxy && url.indexOf(vProxy) === 0);
+        const corsAttr = needsCors ? ' crossorigin="anonymous"' : '';
         return `<img src="${url}" alt="Page ${i + 1}" loading="lazy" decoding="async" referrerpolicy="no-referrer"${corsAttr} onerror="this.style.display='none'">`;
     }).join('');
 
@@ -1992,7 +2464,8 @@ function changeChapter(direction) {
 
     state.currentChapterIndex = newIndex;
     const chapter = state.currentChapters[newIndex];
-    const chapterId = getMangaIdFromHref(chapter.href);
+    const activeProv = state.detailProvider || state.currentProvider;
+    const chapterId = activeProv === 'voratoon' ? chapter.href : getMangaIdFromHref(chapter.href);
     if (!chapterId) {
         showToast('ID chapter tidak valid.', true);
         return;
@@ -2006,8 +2479,9 @@ function changeChapter(direction) {
             resetReaderProgress();
 
             const mangaId = state.currentMangaUrl;
-            if (mangaId && isBookmarked(mangaId)) {
-                updateBookmarkProgress(mangaId, state.currentChapterIndex, ch);
+            if (mangaId) {
+                if (isBookmarked(mangaId)) updateBookmarkProgress(mangaId, state.currentChapterIndex, ch);
+                else recordReadingHistory(mangaId, state.currentChapterIndex, ch);
             }
         })
         .catch(err => {
@@ -2080,4 +2554,728 @@ document.addEventListener('DOMContentLoaded', () => {
     // Load home
     loadHome();
     updateBookmarkBadge();
+    initGoogleAuth();
+});
+
+// =============================================
+// Google One-Click Login (Google Identity Services)
+// =============================================
+
+const AUTH_STORAGE_KEY = 'komikunow_user_v1';
+const AVATAR_STORAGE_PREFIX = 'komikunow_avatar_v1_';
+const PROFILE_STORAGE_PREFIX = 'komikunow_profile_v1_';
+const ONBOARDING_GENRES = [
+    'Action', 'Adventure', 'Comedy', 'Crime', 'Drama', 'Ecchi', 'Fantasy',
+    'Game', 'Harem', 'Historical', 'Horror', 'Isekai', 'Josei', 'Martial Arts',
+    'Mature', 'Mystery', 'Psychological', 'Romance', 'School Life', 'Sci-Fi',
+    'Seinen', 'Shoujo', 'Shounen', 'Slice of Life', 'Sports', 'Supernatural',
+    'Thriller', 'Wuxia'
+];
+let activeProfileTab = 'bookmarks';
+let onboardingStep = 'profile';
+let onboardingDraftTastes = [];
+
+function getSavedUser() {
+    try {
+        const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function getUserIdKey(user) {
+    return (user && (user.sub || user.email)) || '';
+}
+
+function getAvatarStorageKey(user) {
+    const id = getUserIdKey(user);
+    return id ? AVATAR_STORAGE_PREFIX + id : '';
+}
+
+function getProfileStorageKey(user) {
+    const id = getUserIdKey(user);
+    return id ? PROFILE_STORAGE_PREFIX + id : '';
+}
+
+function defaultUsernameFor(user) {
+    const raw = (user && (user.email ? user.email.split('@')[0] : user.name)) || 'pembaca';
+    return String(raw).toLowerCase().replace(/[^a-z0-9_]/g, '') || 'pembaca';
+}
+
+function getUserProfile(user) {
+    const u = user || getSavedUser();
+    if (!u) return { displayName: 'Akun Google', username: 'akun', banner: '', tastes: [], joinedAt: '', onboarded: false };
+    const key = getProfileStorageKey(u);
+    let saved = {};
+    if (key) {
+        try { saved = JSON.parse(localStorage.getItem(key) || '{}') || {}; } catch (e) { saved = {}; }
+    }
+    return {
+        displayName: saved.displayName || u.name || u.given_name || 'Pembaca',
+        username: saved.username || defaultUsernameFor(u),
+        banner: saved.banner || '',
+        tastes: Array.isArray(saved.tastes) ? saved.tastes : [],
+        joinedAt: saved.joinedAt || new Date().toISOString(),
+        onboarded: !!saved.onboarded
+    };
+}
+
+function saveUserProfile(user, patch) {
+    const u = user || getSavedUser();
+    const key = getProfileStorageKey(u);
+    if (!u || !key) return null;
+    const cur = getUserProfile(u);
+    const next = Object.assign({}, cur, patch);
+    try {
+        localStorage.setItem(key, JSON.stringify(next));
+    } catch (err) {
+        console.error('Profile save error:', err);
+        showToast('Gagal menyimpan profil (penyimpanan penuh).', true);
+    }
+    return next;
+}
+
+function applyAvatarElement(imgEl, initialEl, user) {
+    const profile = getUserProfile(user);
+    const letter = (profile.displayName || (user && user.name) || 'K').charAt(0).toUpperCase();
+    const pic = getEffectiveAvatar(user);
+    if (initialEl) initialEl.textContent = letter;
+    if (!imgEl) {
+        if (initialEl) initialEl.hidden = false;
+        return;
+    }
+    if (!pic) {
+        imgEl.src = '';
+        imgEl.hidden = true;
+        if (initialEl) initialEl.hidden = false;
+        return;
+    }
+    imgEl.onload = function () {
+        imgEl.hidden = false;
+        if (initialEl) initialEl.hidden = true;
+    };
+    imgEl.onerror = function () {
+        imgEl.hidden = true;
+        if (initialEl) initialEl.hidden = false;
+    };
+    imgEl.src = pic;
+    if (imgEl.complete && imgEl.naturalWidth > 0) {
+        imgEl.hidden = false;
+        if (initialEl) initialEl.hidden = true;
+    } else if (imgEl.complete && imgEl.naturalWidth === 0) {
+        imgEl.hidden = true;
+        if (initialEl) initialEl.hidden = false;
+    }
+}
+
+function getCustomAvatar(user) {
+    const key = getAvatarStorageKey(user);
+    if (!key) return '';
+    try {
+        return localStorage.getItem(key) || '';
+    } catch (e) {
+        return '';
+    }
+}
+
+function getEffectiveAvatar(user) {
+    if (!user) return '';
+    return getCustomAvatar(user) || user.picture || '';
+}
+
+function decodeJwtPayload(token) {
+    const parts = String(token || '').split('.');
+    if (parts.length < 2) throw new Error('Token JWT tidak valid');
+    const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const pad = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+    const bin = atob(pad);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function getGoogleClientId() {
+    const cfg = window.KOMIKUNOW_CONFIG || {};
+    return String(cfg.GOOGLE_CLIENT_ID || '').trim();
+}
+
+function closeUserMenu() {
+    const pop = document.getElementById('userMenuPopover');
+    const btn = document.getElementById('userMenuBtn');
+    if (pop) pop.hidden = true;
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+}
+
+function toggleUserMenu() {
+    const pop = document.getElementById('userMenuPopover');
+    const btn = document.getElementById('userMenuBtn');
+    if (!pop || !btn) return;
+    const willOpen = pop.hidden;
+    pop.hidden = !willOpen;
+    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+}
+
+function triggerGoogleSignInFromMenu() {
+    closeUserMenu();
+    openAuthModal();
+}
+
+function openGuideModal() {
+    showModal('guideModal');
+}
+
+function updateAuthUI() {
+    const user = getSavedUser();
+    const avatar = document.getElementById('navUserAvatar');
+    const navInitial = document.getElementById('navUserInitial');
+    const userIcon = document.getElementById('navUserIcon');
+    const guestBox = document.getElementById('userMenuGuest');
+    const authedBox = document.getElementById('userMenuAuthed');
+    const logoutBtn = document.getElementById('popoverLogoutBtn');
+    const popAvatar = document.getElementById('popoverUserAvatar');
+    const popInitial = document.getElementById('popoverUserInitial');
+    const popName = document.getElementById('popoverUserName');
+    const popHandle = document.getElementById('popoverUserHandle');
+
+    if (user) {
+        const profile = getUserProfile(user);
+        if (userIcon) userIcon.hidden = true;
+        applyAvatarElement(avatar, navInitial, user);
+        applyAvatarElement(popAvatar, popInitial, user);
+        if (guestBox) guestBox.hidden = true;
+        if (authedBox) authedBox.hidden = false;
+        if (logoutBtn) logoutBtn.hidden = false;
+        if (popName) popName.textContent = profile.displayName;
+        if (popHandle) popHandle.textContent = '@' + profile.username;
+
+        const modalAvatar = document.getElementById('accountAvatarPreview');
+        const modalInitial = document.getElementById('accountAvatarInitial');
+        applyAvatarElement(modalAvatar, modalInitial, user);
+        const resetBtn = document.getElementById('resetAvatarBtn');
+        if (resetBtn) resetBtn.hidden = !getCustomAvatar(user);
+
+        if (state.currentSection === 'profileSection') renderProfilePage();
+        if (document.getElementById('onboardingModal')?.style.display === 'flex') syncOnboardingMedia();
+    } else {
+        if (avatar) {
+            avatar.src = '';
+            avatar.hidden = true;
+        }
+        if (navInitial) navInitial.hidden = true;
+        if (userIcon) userIcon.hidden = false;
+        if (guestBox) guestBox.hidden = false;
+        if (authedBox) authedBox.hidden = true;
+        if (logoutBtn) logoutBtn.hidden = true;
+    }
+}
+
+function handleGoogleCredential(response) {
+    try {
+        const payload = decodeJwtPayload(response && response.credential);
+        const user = {
+            sub: payload.sub || '',
+            name: payload.name || '',
+            given_name: payload.given_name || '',
+            email: payload.email || '',
+            picture: payload.picture || ''
+        };
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+        const profile = getUserProfile(user);
+        saveUserProfile(user, { joinedAt: profile.joinedAt });
+        updateAuthUI();
+        closeModal('authModal');
+        showToast(`Selamat datang, ${profile.displayName}!`);
+        if (!profile.onboarded) {
+            openOnboarding('profile');
+        }
+    } catch (err) {
+        console.error('Google login decode error:', err);
+        showToast('Gagal memproses login Google.', true);
+    }
+}
+
+function openAuthModal() {
+    const clientId = getGoogleClientId();
+    const setupNote = document.getElementById('authModalSetupNote');
+    const gsiBox = document.getElementById('authModalGsiBtn');
+    const gsiReady = !!(window.google && google.accounts && google.accounts.id);
+
+    if (setupNote) setupNote.hidden = !!clientId;
+    if (gsiBox) {
+        gsiBox.textContent = '';
+        if (clientId && gsiReady) {
+            google.accounts.id.renderButton(gsiBox, {
+                theme: 'filled_black',
+                size: 'large',
+                text: 'signin_with',
+                shape: 'rectangular',
+                logo_alignment: 'left'
+            });
+            google.accounts.id.prompt();
+        }
+    }
+    showModal('authModal');
+}
+
+function openAccountModal() {
+    const user = getSavedUser();
+    if (!user) {
+        openAuthModal();
+        return;
+    }
+    const avatarEl = document.getElementById('accountAvatarPreview');
+    const nameEl = document.getElementById('accountUserName');
+    const emailEl = document.getElementById('accountUserEmail');
+    const bmEl = document.getElementById('accountBookmarkCount');
+    const histEl = document.getElementById('accountHistoryCount');
+    const resetBtn = document.getElementById('resetAvatarBtn');
+
+    if (avatarEl) avatarEl.src = getEffectiveAvatar(user);
+    if (nameEl) nameEl.textContent = user.name || user.given_name || 'Akun Google';
+    if (emailEl) emailEl.textContent = user.email || '';
+    if (bmEl) bmEl.textContent = String(getBookmarks().length);
+    if (histEl) histEl.textContent = String(getReadingHistory().length);
+    if (resetBtn) resetBtn.hidden = !getCustomAvatar(user);
+
+    showModal('accountModal');
+}
+
+function handleAvatarUpload(event) {
+    const file = event && event.target && event.target.files && event.target.files[0];
+    if (event && event.target) event.target.value = '';
+    if (!file) return;
+    if (!/^image\//i.test(file.type || '')) {
+        showToast('Pilih file gambar (JPG, PNG, atau WebP).', true);
+        return;
+    }
+    const user = getSavedUser();
+    const key = getAvatarStorageKey(user);
+    if (!user || !key) return;
+
+    const reader = new FileReader();
+    reader.onload = function () {
+        const img = new Image();
+        img.onload = function () {
+            const size = 256;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+            let dataUrl = '';
+            try {
+                dataUrl = canvas.toDataURL('image/webp', 0.85);
+            } catch (e) {
+                dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+            }
+            try {
+                localStorage.setItem(key, dataUrl);
+                updateAuthUI();
+                showToast('Foto profil berhasil diperbarui.');
+            } catch (err) {
+                console.error('Avatar save error:', err);
+                showToast('Gagal menyimpan foto profil (ukuran terlalu besar).', true);
+            }
+        };
+        img.onerror = function () {
+            showToast('File gambar tidak valid.', true);
+        };
+        img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function resetAvatarToGoogle() {
+    const user = getSavedUser();
+    const key = getAvatarStorageKey(user);
+    if (!key) return;
+    try { localStorage.removeItem(key); } catch (e) { /* ignore */ }
+    updateAuthUI();
+    showToast('Foto profil dikembalikan ke foto Google.');
+}
+
+function handleBannerUpload(event) {
+    const file = event && event.target && event.target.files && event.target.files[0];
+    if (event && event.target) event.target.value = '';
+    if (!file) return;
+    if (!/^image\//i.test(file.type || '')) {
+        showToast('Pilih file gambar (JPG, PNG, atau WebP).', true);
+        return;
+    }
+    const user = getSavedUser();
+    if (!user) return;
+
+    const reader = new FileReader();
+    reader.onload = function () {
+        const img = new Image();
+        img.onload = function () {
+            const w = 1200, h = 400;
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            const targetRatio = w / h;
+            const imgRatio = img.width / img.height;
+            let sx = 0, sy = 0, sw = img.width, sh = img.height;
+            if (imgRatio > targetRatio) {
+                sw = img.height * targetRatio;
+                sx = (img.width - sw) / 2;
+            } else {
+                sh = img.width / targetRatio;
+                sy = (img.height - sh) / 2;
+            }
+            ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+
+            let dataUrl = '';
+            try { dataUrl = canvas.toDataURL('image/webp', 0.85); }
+            catch (e) { dataUrl = canvas.toDataURL('image/jpeg', 0.85); }
+
+            saveUserProfile(user, { banner: dataUrl });
+            updateAuthUI();
+            showToast('Banner profil berhasil diperbarui.');
+        };
+        img.onerror = () => showToast('File banner tidak valid.', true);
+        img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+function editDisplayName() {
+    const user = getSavedUser();
+    if (!user) return;
+    const profile = getUserProfile(user);
+    const next = prompt('Masukkan nama tampilan baru:', profile.displayName);
+    if (next === null) return;
+    const clean = next.trim().slice(0, 40);
+    if (!clean) {
+        showToast('Nama tidak boleh kosong.', true);
+        return;
+    }
+    saveUserProfile(user, { displayName: clean });
+    updateAuthUI();
+    showToast('Nama tampilan diperbarui.');
+}
+
+function editUsername() {
+    const user = getSavedUser();
+    if (!user) return;
+    const profile = getUserProfile(user);
+    const next = prompt('Masukkan username baru (huruf kecil, angka, garis bawah):', profile.username);
+    if (next === null) return;
+    const clean = next.trim().toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 30);
+    if (!clean) {
+        showToast('Username tidak valid.', true);
+        return;
+    }
+    saveUserProfile(user, { username: clean });
+    updateAuthUI();
+    showToast('Username diperbarui.');
+}
+
+function showProfileSection() {
+    const user = getSavedUser();
+    if (!user) {
+        openAuthModal();
+        return;
+    }
+    showSection('profileSection');
+    renderProfilePage();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderProfilePage() {
+    const user = getSavedUser();
+    if (!user) return;
+    const profile = getUserProfile(user);
+    const bookmarks = getBookmarks();
+    const history = getReadingHistory();
+
+    const bannerImg = document.getElementById('profileBannerImg');
+    if (bannerImg) {
+        if (profile.banner) {
+            bannerImg.src = profile.banner;
+            bannerImg.hidden = false;
+        } else {
+            bannerImg.src = '';
+            bannerImg.hidden = true;
+        }
+    }
+    applyAvatarElement(document.getElementById('profileAvatarImg'), document.getElementById('profileUserInitial'), user);
+
+    const nameEl = document.getElementById('profileDisplayName');
+    const handleEl = document.getElementById('profileUsername');
+    const joinedEl = document.getElementById('profileJoinedDate');
+    if (nameEl) nameEl.textContent = profile.displayName;
+    if (handleEl) handleEl.textContent = '@' + profile.username;
+    if (joinedEl) {
+        const d = profile.joinedAt ? formatDate(profile.joinedAt) : '';
+        joinedEl.textContent = d ? 'Gabung ' + d : '';
+    }
+
+    const stHist = document.getElementById('profileStatHistory');
+    const stBm = document.getElementById('profileStatBookmarks');
+    const stTaste = document.getElementById('profileStatTastes');
+    if (stHist) stHist.textContent = String(history.length);
+    if (stBm) stBm.textContent = String(bookmarks.length);
+    if (stTaste) stTaste.textContent = String(profile.tastes.length);
+
+    switchProfileTab(activeProfileTab);
+}
+
+function switchProfileTab(tab) {
+    activeProfileTab = ['bookmarks', 'history', 'tastes'].includes(tab) ? tab : 'bookmarks';
+    document.querySelectorAll('.profile-tab').forEach(btn => {
+        btn.setAttribute('aria-selected', btn.dataset.tab === activeProfileTab ? 'true' : 'false');
+    });
+
+    const box = document.getElementById('profileTabContent');
+    if (!box) return;
+
+    if (activeProfileTab === 'tastes') {
+        const profile = getUserProfile();
+        if (!profile.tastes.length) {
+            box.innerHTML = `<div class="empty-state"><i class="fas fa-sliders" aria-hidden="true"></i><p>Belum ada selera genre yang dipilih.</p><button type="button" class="btn-secondary" style="margin-top:0.75rem" onclick="openOnboarding('taste')">Pilih Selera Genre</button></div>`;
+            return;
+        }
+        box.innerHTML = `<div class="genre-pills" style="margin-top:0.5rem">${profile.tastes.map(g =>
+            `<button type="button" class="genre-pill" onclick="searchByGenre('${escapeHtml(g).replace(/'/g, "\\'")}')">${escapeHtml(g)}</button>`
+        ).join('')}</div>`;
+        return;
+    }
+
+    if (activeProfileTab === 'history') {
+        const list = getReadingHistory();
+        if (!list.length) {
+            box.innerHTML = `<div class="empty-state"><i class="fas fa-clock-rotate-left" aria-hidden="true"></i><p>Belum ada riwayat baca.</p></div>`;
+            return;
+        }
+        box.innerHTML = `<div class="manga-grid">${list.map((h, i) => {
+            const title = safeText(h.title, 'Komik');
+            const chTitle = safeText(h.chapterTitle, 'Chapter');
+            const prov = h.provider || 'shinigami';
+            const srcLabel = formatSourceLabel(prov) || 'Shinigami';
+            const href = prov === 'voratoon' ? '/series/' + encodeURIComponent(h.mangaId || '') : '/manga/' + encodeURIComponent(h.mangaId || '');
+            const clickHandler = prov === 'voratoon'
+                ? `openVoratoonDetail('${encodeURIComponent(h.mangaId || '')}')`
+                : `openDetail('${encodeURIComponent(href)}', '${escapeHtml(prov)}')`;
+            return `<div class="manga-card" role="button" tabindex="0" onclick="${clickHandler}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="animation-delay:${i * 0.03}s">
+                <div class="manga-cover">
+                    <span class="source-badge source-${escapeHtml(prov)}">${escapeHtml(srcLabel)}</span>
+                    ${h.thumbnail ? `<img src="${escapeHtml(h.thumbnail)}" alt="${escapeHtml(title)}" loading="lazy" referrerpolicy="no-referrer">` : `<div class="no-image"><i class="fas fa-book-open" aria-hidden="true"></i></div>`}
+                </div>
+                <div class="manga-info">
+                    <div class="manga-title">${escapeHtml(title)}</div>
+                    <div class="manga-meta"><span class="manga-meta-left"><span class="manga-source-tag">${escapeHtml(srcLabel)}</span></span><span>${escapeHtml(chTitle)}</span></div>
+                </div>
+            </div>`;
+        }).join('')}</div>`;
+        return;
+    }
+
+    const bookmarks = getBookmarks();
+    if (!bookmarks.length) {
+        box.innerHTML = `<div class="empty-state"><i class="fas fa-bookmark" aria-hidden="true"></i><p>Belum ada komik yang di-bookmark.</p></div>`;
+        return;
+    }
+    box.innerHTML = `<div class="manga-grid">${bookmarks.map((b, i) => `
+        <div class="manga-card" role="button" tabindex="0" onclick="openDetail('/manga/${escapeHtml(b.mangaId)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="animation-delay:${i * 0.03}s">
+            <div class="manga-cover">
+                <span class="type-badge">${escapeHtml(b.type || 'Manga')}</span>
+                ${b.thumbnail ? `<img src="${escapeHtml(b.thumbnail)}" alt="${escapeHtml(b.title)}" loading="lazy" referrerpolicy="no-referrer">` : `<div class="no-image"><i class="fas fa-book-open" aria-hidden="true"></i></div>`}
+            </div>
+            <div class="manga-info">
+                <div class="manga-title">${escapeHtml(b.title)}</div>
+                <div class="manga-meta"><span class="manga-status ${getStatusClass(b.status)}">${escapeHtml(b.status || 'Ongoing')}</span><span>${escapeHtml(b.lastChapterTitle || 'Belum dibaca')}</span></div>
+            </div>
+        </div>`).join('')}</div>`;
+}
+
+// =============================================
+// Onboarding 3 Langkah (Shinigami-style)
+// =============================================
+
+function syncOnboardingMedia() {
+    const user = getSavedUser();
+    if (!user) return;
+    const profile = getUserProfile(user);
+    applyAvatarElement(document.getElementById('onbAvatarImg'), document.getElementById('onbAvatarInitial'), user);
+    applyAvatarElement(document.getElementById('onbDoneAvatarImg'), document.getElementById('onbDoneInitial'), user);
+
+    const bImg = document.getElementById('onbBannerImg');
+    if (bImg) {
+        if (profile.banner) {
+            bImg.src = profile.banner;
+            bImg.hidden = false;
+        } else {
+            bImg.src = '';
+            bImg.hidden = true;
+        }
+    }
+}
+
+function renderOnboardingTastes() {
+    const grid = document.getElementById('onbTasteGrid');
+    const status = document.getElementById('onbTasteStatus');
+    if (grid) {
+        grid.innerHTML = ONBOARDING_GENRES.map(g => {
+            const active = onboardingDraftTastes.includes(g);
+            return `<button type="button" class="onboarding-taste-chip${active ? ' is-selected' : ''}" aria-pressed="${active ? 'true' : 'false'}" onclick="toggleTasteGenre('${g.replace(/'/g, "\\'")}')">${escapeHtml(g)}</button>`;
+        }).join('');
+    }
+    if (status) {
+        status.textContent = onboardingDraftTastes.length >= 3
+            ? `${onboardingDraftTastes.length} genre dipilih. Sudah siap lanjut.`
+            : `Pilih minimal 3 genre biar beranda sesuai selera kamu. (${onboardingDraftTastes.length}/3 dipilih)`;
+    }
+}
+
+function toggleTasteGenre(genre) {
+    const idx = onboardingDraftTastes.indexOf(genre);
+    if (idx >= 0) onboardingDraftTastes.splice(idx, 1);
+    else onboardingDraftTastes.push(genre);
+    renderOnboardingTastes();
+}
+
+function showOnboardingStep(step) {
+    onboardingStep = ['profile', 'taste', 'done'].includes(step) ? step : 'profile';
+    const order = ['profile', 'taste', 'done'];
+    const curIdx = order.indexOf(onboardingStep);
+
+    document.querySelectorAll('#onboardingSteps .onboarding-step').forEach(el => {
+        const sIdx = order.indexOf(el.dataset.step);
+        el.classList.toggle('is-active', sIdx === curIdx);
+        el.classList.toggle('is-done', sIdx < curIdx);
+    });
+
+    document.getElementById('onbStepProfile').hidden = onboardingStep !== 'profile';
+    document.getElementById('onbStepTaste').hidden = onboardingStep !== 'taste';
+    document.getElementById('onbStepDone').hidden = onboardingStep !== 'done';
+
+    const user = getSavedUser();
+    const profile = getUserProfile(user);
+    const histCount = getReadingHistory().length;
+    const bmCount = getBookmarks().length;
+
+    if (onboardingStep === 'profile') {
+        const input = document.getElementById('onbUsernameInput');
+        if (input) input.value = profile.username;
+        document.getElementById('onbStatHistory').textContent = String(histCount);
+        document.getElementById('onbStatBookmarks').textContent = String(bmCount);
+        document.getElementById('onbStatTastes').textContent = String(onboardingDraftTastes.length);
+        syncOnboardingMedia();
+    } else if (onboardingStep === 'taste') {
+        renderOnboardingTastes();
+    } else if (onboardingStep === 'done') {
+        syncOnboardingMedia();
+        document.getElementById('onbDoneHeading').textContent = `Kamu udah siap, ${profile.displayName}.`;
+        document.getElementById('onbDoneName').textContent = profile.displayName;
+        document.getElementById('onbDoneHandle').textContent = '@' + profile.username;
+        document.getElementById('onbDoneHistory').textContent = String(histCount);
+        document.getElementById('onbDoneBookmarks').textContent = String(bmCount);
+        document.getElementById('onbDoneTasteCount').textContent = String(onboardingDraftTastes.length);
+        const tags = document.getElementById('onbDoneTasteTags');
+        if (tags) {
+            tags.innerHTML = onboardingDraftTastes.length
+                ? onboardingDraftTastes.map(g => `<span class="genre-tag">${escapeHtml(g)}</span>`).join('')
+                : '<span class="genre-tag">Semua genre</span>';
+        }
+    }
+}
+
+function openOnboarding(step = 'profile') {
+    const user = getSavedUser();
+    if (!user) {
+        openAuthModal();
+        return;
+    }
+    const profile = getUserProfile(user);
+    onboardingDraftTastes = profile.tastes.slice();
+    showOnboardingStep(step);
+    showModal('onboardingModal');
+}
+
+function saveOnboardingProfile() {
+    const user = getSavedUser();
+    if (!user) return;
+    const input = document.getElementById('onbUsernameInput');
+    const clean = String(input ? input.value : '').trim().toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 30);
+    if (!clean) {
+        showToast('Isi username minimal 1 huruf/angka.', true);
+        if (input) input.focus();
+        return;
+    }
+    saveUserProfile(user, { username: clean });
+    updateAuthUI();
+    showOnboardingStep('taste');
+}
+
+function saveOnboardingTaste() {
+    const user = getSavedUser();
+    if (!user) return;
+    saveUserProfile(user, { tastes: onboardingDraftTastes.slice() });
+    updateAuthUI();
+    showOnboardingStep('done');
+}
+
+function finishOnboarding() {
+    const user = getSavedUser();
+    if (user) {
+        saveUserProfile(user, { tastes: onboardingDraftTastes.slice(), onboarded: true });
+    }
+    closeModal('onboardingModal');
+    updateAuthUI();
+    showProfileSection();
+    showToast('Profil Anda siap digunakan!');
+}
+
+function logoutGoogle() {
+    try {
+        if (window.google && google.accounts && google.accounts.id) {
+            google.accounts.id.disableAutoSelect();
+        }
+    } catch (e) { /* ignore */ }
+    try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch (e) { /* ignore */ }
+    updateAuthUI();
+    if (state.currentSection === 'profileSection') showHome();
+    showToast('Anda telah keluar dari akun.');
+}
+
+function initGoogleAuth(attempt = 0) {
+    updateAuthUI();
+    const clientId = getGoogleClientId();
+    if (!clientId) return;
+
+    if (!(window.google && google.accounts && google.accounts.id)) {
+        if (attempt < 20) setTimeout(() => initGoogleAuth(attempt + 1), 250);
+        return;
+    }
+
+    google.accounts.id.initialize({
+        client_id: clientId,
+        callback: handleGoogleCredential,
+        auto_select: true,
+        cancel_on_tap_outside: true
+    });
+
+    updateAuthUI();
+    if (!getSavedUser()) {
+        try { google.accounts.id.prompt(); } catch (e) { /* ignore */ }
+    }
+}
+
+document.addEventListener('click', e => {
+    const wrap = document.getElementById('navAuthItem');
+    const pop = document.getElementById('userMenuPopover');
+    if (pop && !pop.hidden && wrap && !wrap.contains(e.target)) {
+        closeUserMenu();
+    }
+});
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeUserMenu();
 });

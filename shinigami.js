@@ -15,8 +15,8 @@
 (function (global) {
     'use strict';
 
-    var API_BASE = 'https://api.shngm.io/v1';
-    var BASE_URL = 'https://08.shinigami.asia';
+    var API_BASE = 'https://api.shinigami.io/v1';
+    var BASE_URL = 'https://s1.shinigami.mx';
 
     // Samakan dengan sanitizeString() di server (anti-XSS untuk sisipan HTML).
     function sanitize(str) {
@@ -50,12 +50,8 @@
         var ctrl = new AbortController();
         var timer = setTimeout(function () { ctrl.abort(); }, 20000);
         try {
-            // api.shngm.io tidak lagi mengirim header CORS ke browser -> lewat Worker proxy
-            // (VORATOON_PROXY di config.js) bila tersedia; kalau kosong, panggil langsung.
-            var cfg = global.KOMIKUNOW_CONFIG || {};
-            var proxy = String(cfg.VORATOON_PROXY || '').trim();
             var url = API_BASE + path;
-            var res = await fetch(proxy ? proxy + encodeURIComponent(url) : url, {
+            var res = await fetch(url, {
                 signal: ctrl.signal,
                 headers: { 'Accept': 'application/json' }
             });
@@ -96,15 +92,17 @@
         // latest() mengembalikan objek paginasi persis seperti GET /terbaru.
         async latest(page) {
             var p = page || 1;
-            var json = await getJSON('/manga/list?page=' + p + '&page_size=24&sort=latest&sort_order=desc');
+            var lim = 24;
+            var offset = (p - 1) * lim;
+            var json = await getJSON('/manga/list?offset=' + offset + '&limit=' + lim + '&sort=latest&sort_order=desc');
             var meta = json.meta || {};
-            var current = meta.page || p;
-            var total = meta.total_page || 1;
+            var hasNext = meta.has_next != null ? !!meta.has_next : false;
+            var total = hasNext ? p + 1 : p;
             return {
-                current_page: current,
+                current_page: p,
                 length_page: total,
-                has_next: current < total,
-                has_prev: current > 1,
+                has_next: hasNext,
+                has_prev: p > 1,
                 data: (json.data || []).map(mapItem)
             };
         },
@@ -114,18 +112,73 @@
             return (json.data || []).map(mapItem);
         },
 
+        // Ambil seluruh judul Shinigami (batch 100 per offset sampai habis / maks 2000).
+        async all(sortMode) {
+            var sort = sortMode || 'latest';
+            var order = sort === 'rank' ? 'asc' : 'desc';
+            var out = [];
+            var seen = {};
+            var batchOffsets = [0, 100, 200, 300, 400];
+            var firstWave = await Promise.all(batchOffsets.map(function (off) {
+                return getJSON('/manga/list?offset=' + off + '&limit=100&sort=' + sort + '&sort_order=' + order)
+                    .catch(function () { return null; });
+            }));
+            var moreNeeded = false;
+            for (var i = 0; i < firstWave.length; i++) {
+                var res = firstWave[i];
+                if (!res || !Array.isArray(res.data)) continue;
+                for (var j = 0; j < res.data.length; j++) {
+                    var item = mapItem(res.data[j]);
+                    var k = item.href || item.title;
+                    if (k && !seen[k]) { seen[k] = true; out.push(item); }
+                }
+                if (i === firstWave.length - 1 && res.meta && res.meta.has_next) moreNeeded = true;
+            }
+            if (moreNeeded) {
+                var nextOffsets = [500, 600, 700, 800, 900];
+                var secondWave = await Promise.all(nextOffsets.map(function (off) {
+                    return getJSON('/manga/list?offset=' + off + '&limit=100&sort=' + sort + '&sort_order=' + order)
+                        .catch(function () { return null; });
+                }));
+                var tailOffset = 1000;
+                var keepGoing = false;
+                for (var s = 0; s < secondWave.length; s++) {
+                    var sres = secondWave[s];
+                    if (!sres || !Array.isArray(sres.data)) continue;
+                    for (var sj = 0; sj < sres.data.length; sj++) {
+                        var sitem = mapItem(sres.data[sj]);
+                        var sk = sitem.href || sitem.title;
+                        if (sk && !seen[sk]) { seen[sk] = true; out.push(sitem); }
+                    }
+                    if (s === secondWave.length - 1 && sres.meta && sres.meta.has_next) keepGoing = true;
+                }
+                while (keepGoing && tailOffset < 2000) {
+                    var tres = await getJSON('/manga/list?offset=' + tailOffset + '&limit=100&sort=' + sort + '&sort_order=' + order).catch(function () { return null; });
+                    if (!tres || !Array.isArray(tres.data) || !tres.data.length) break;
+                    for (var tj = 0; tj < tres.data.length; tj++) {
+                        var titem = mapItem(tres.data[tj]);
+                        var tk = titem.href || titem.title;
+                        if (tk && !seen[tk]) { seen[tk] = true; out.push(titem); }
+                    }
+                    keepGoing = !!(tres.meta && tres.meta.has_next);
+                    tailOffset += tres.data.length;
+                }
+            }
+            return out;
+        },
+
         popular: function () {
-            return this.list('page=1&page_size=24&sort=rating&sort_order=desc');
+            return this.list('offset=0&limit=50&sort=rank&sort_order=asc');
         },
 
         recommended: function () {
-            return this.list('page=1&page_size=24&sort=rating&sort_order=desc');
+            return this.list('offset=0&limit=50&sort=rating&sort_order=desc');
         },
 
         // Slide hero beranda: hanya 8 judul rekomendasi (payload kecil -> LCP lebih cepat).
         // URL ini harus sama dengan <link rel="preload"> di index.html.
         hero: function () {
-            return this.list('page=1&page_size=8&is_recommended=true');
+            return this.list('offset=0&limit=8&is_recommended=true');
         },
 
         // Ambil beberapa judul sekaligus lewat id (dipakai tab "Pilihan Admin", lihat ADMIN_PICKS di config.js).
@@ -146,7 +199,7 @@
         },
 
         search: function (keyword) {
-            return this.list('page=1&page_size=24&q=' + encodeURIComponent(keyword));
+            return this.list('offset=0&limit=50&q=' + encodeURIComponent(keyword));
         },
 
         // detail() mengembalikan objek persis seperti GET /detail/:id (data).
@@ -157,8 +210,25 @@
 
             var chapters = [];
             try {
-                var cj = await getJSON('/chapter/' + id + '/list?page=1&page_size=100&sort_by=chapter_number&sort_order=desc');
-                chapters = (cj.data || []).map(function (ch) {
+                var rawChapters = [];
+                var seenCh = {};
+                var cursor = '';
+                for (var step = 0; step < 30; step++) {
+                    var q = '/chapter/' + id + '/list?limit=100&sort_by=chapter_number&sort_order=desc' +
+                        (cursor ? '&cursor=' + encodeURIComponent(cursor) : '');
+                    var cj = await getJSON(q);
+                    var batch = Array.isArray(cj.data) ? cj.data : [];
+                    for (var bi = 0; bi < batch.length; bi++) {
+                        var chObj = batch[bi];
+                        if (!chObj || !chObj.chapter_id || seenCh[chObj.chapter_id]) continue;
+                        seenCh[chObj.chapter_id] = true;
+                        rawChapters.push(chObj);
+                    }
+                    var meta = cj.meta || {};
+                    if (!meta.has_next || !meta.next_cursor || meta.next_cursor === cursor) break;
+                    cursor = meta.next_cursor;
+                }
+                chapters = rawChapters.map(function (ch) {
                     var raw = ch.chapter_title || ('Chapter ' + ch.chapter_number);
                     var title = String(raw).replace(/^Chapter\s*/i, '').trim();
                     var num = parseFloat(ch.chapter_number);
@@ -195,7 +265,7 @@
             var item = json.data || {};
             var panels = [];
             if (item.chapter && Array.isArray(item.chapter.data)) {
-                var base = item.base_url || 'https://delivery.shngm.id';
+                var base = item.base_url || 'https://cdn.shinigami.gg';
                 var path = item.chapter.path || '';
                 panels = item.chapter.data.map(function (f) { return base + path + f; });
             }

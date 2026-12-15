@@ -69,8 +69,14 @@
     // Contoh: 'https://nama-worker.akun.workers.dev/?url='. Kosong = Voratoon nonaktif.
     var VORATOON_PROXY = 'https://komikunow-proxy.haikalcoy137.workers.dev/?url=';
 
+    // Google OAuth 2.0 Client ID untuk Login Google sekali klik (Google Identity Services).
+    // Buat di Google Cloud Console -> Credentials -> OAuth Client ID (Web application),
+    // lalu masukkan origin: http://localhost:8000 dan https://muhhaikalbaadilah.github.io
+    var GOOGLE_CLIENT_ID = '687938490743-5941pkqfu31t71eb209tns383pvspllg.apps.googleusercontent.com';
+
     window.KOMIKUNOW_CONFIG = {
         VORATOON_PROXY: VORATOON_PROXY,
+        GOOGLE_CLIENT_ID: GOOGLE_CLIENT_ID,
         ADMIN_PICKS: ADMIN_PICKS,
         IMG_PROXY: IMG_PROXY,
         API_BASE: apiBase,
