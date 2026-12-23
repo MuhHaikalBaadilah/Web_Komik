@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KomikuNow</string>
+    <string name="title_activity_main">KomikuNow</string>
+    <string name="package_name">id.komikunow.app</string>
+    <string name="custom_url_scheme">id.komikunow.app</string>
+</resources>

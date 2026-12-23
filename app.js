@@ -201,8 +201,14 @@ function getBookmarkById(mangaId) {
 // =============================================
 
 function updateBookmarkBadge() {
+    const count = getBookmarks().length;
     const el = document.getElementById('bookmarkCount');
-    if (el) el.textContent = getBookmarks().length;
+    if (el) el.textContent = count;
+    const mobileEl = document.getElementById('mobileBookmarkCount');
+    if (mobileEl) {
+        mobileEl.textContent = count > 99 ? '99+' : String(count);
+        mobileEl.classList.toggle('is-empty', count === 0);
+    }
 }
 
 function renderBookmarks() {
@@ -1071,6 +1077,13 @@ function showSection(sectionName) {
         document.querySelectorAll('.nav-links a')[idx]?.classList.add('active');
     }
 
+    document.querySelectorAll('.mobile-bottom-nav .mobile-nav-item').forEach(btn => {
+        const isActive = btn.dataset.section === sectionName;
+        btn.classList.toggle('active', isActive);
+        if (isActive) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
+    });
+
     state.currentSection = sectionName;
 
     // Keluar dari halaman filter -> bersihkan hash #filter dari URL.
@@ -1785,13 +1798,19 @@ function renderFilterResults(append) {
         return;
     }
 
+    const isCompact = getGridCols() === '3' || getGridCols() === '4';
+    grid.classList.toggle('is-compact-grid', isCompact);
+    const renderItem = (m, i) => isCompact
+        ? createMangaCard(m, i, false, filterState.source === 'all')
+        : createFilterRowCard(m, i);
+
     const shown = isVoratoonBrowse ? items.length : Math.min(f.shown, items.length);
     if (append) {
-        const from = grid.querySelectorAll('.filter-card-row').length;
+        const from = grid.querySelectorAll('.filter-card-row, .manga-card').length;
         grid.insertAdjacentHTML('beforeend',
-            items.slice(from, shown).map((m, i) => createFilterRowCard(m, i)).join(''));
+            items.slice(from, shown).map((m, i) => renderItem(m, i)).join(''));
     } else {
-        grid.innerHTML = items.slice(0, shown).map((m, i) => createFilterRowCard(m, i % FILTER_PAGE_SIZE)).join('');
+        grid.innerHTML = items.slice(0, shown).map((m, i) => renderItem(m, i % FILTER_PAGE_SIZE)).join('');
     }
     if (moreBtn) {
         if (isVoratoonBrowse) {
@@ -2071,10 +2090,220 @@ function searchByGenre(genre) {
     showFilter();
 }
 
+// =============================================
+// PWA (Install App & Service Worker)
+// =============================================
+const PWA_DISMISS_KEY = 'komikunow_pwa_dismiss_v1';
+const PWA_DISMISS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+let deferredInstallPrompt = null;
+
+function isStandaloneApp() {
+    return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+function isIOSDevice() {
+    const ua = window.navigator.userAgent || '';
+    const isAppleTouch = /iPhone|iPad|iPod/i.test(ua) || (window.navigator.platform === 'MacIntel' && window.navigator.maxTouchPoints > 1);
+    return isAppleTouch && !window.MSStream;
+}
+
+function isInstallDismissedRecently() {
+    try {
+        const ts = parseInt(localStorage.getItem(PWA_DISMISS_KEY) || '0', 10);
+        return ts > 0 && (Date.now() - ts) < PWA_DISMISS_TTL_MS;
+    } catch (e) {
+        return false;
+    }
+}
+
+function updateInstallUI(showBanner) {
+    const standalone = isStandaloneApp();
+    const menuBtn = document.getElementById('installAppMenuItem');
+    const banner = document.getElementById('pwaInstallBanner');
+    const canOfferInstall = !standalone && (Boolean(deferredInstallPrompt) || isIOSDevice());
+
+    if (menuBtn) menuBtn.hidden = !canOfferInstall;
+    if (banner) banner.hidden = !(canOfferInstall && showBanner && !isInstallDismissedRecently());
+}
+
+function dismissInstallBanner() {
+    try { localStorage.setItem(PWA_DISMISS_KEY, String(Date.now())); } catch (e) { /* ignore */ }
+    const banner = document.getElementById('pwaInstallBanner');
+    if (banner) banner.hidden = true;
+}
+
+async function promptInstallApp() {
+    if (isStandaloneApp()) {
+        showToast('KomikuNow sudah terpasang sebagai aplikasi.');
+        return;
+    }
+    if (deferredInstallPrompt) {
+        try {
+            deferredInstallPrompt.prompt();
+            const choice = await deferredInstallPrompt.userChoice;
+            if (choice && choice.outcome === 'accepted') {
+                showToast('KomikuNow berhasil dipasang ke layar utama.');
+            }
+        } catch (err) {
+            console.warn('[PWA] Prompt error:', err);
+        } finally {
+            deferredInstallPrompt = null;
+            updateInstallUI(false);
+        }
+        return;
+    }
+    if (isIOSDevice()) {
+        const modal = document.getElementById('iosInstallModal');
+        if (modal) modal.style.display = 'flex';
+        return;
+    }
+    showToast('Buka menu browser lalu pilih "Install app" atau "Tambahkan ke layar utama".');
+}
+
+function isCapacitorNative() {
+    try {
+        return Boolean(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+    } catch (e) {
+        return false;
+    }
+}
+
+function initNativeApp() {
+    if (!isCapacitorNative()) return;
+    document.documentElement.classList.add('is-native-app');
+
+    const plugins = window.Capacitor && window.Capacitor.Plugins ? window.Capacitor.Plugins : {};
+    if (plugins.StatusBar) {
+        plugins.StatusBar.setStyle({ style: 'DARK' }).catch(() => {});
+        plugins.StatusBar.setBackgroundColor({ color: '#0B0C10' }).catch(() => {});
+    }
+    if (plugins.SplashScreen) {
+        setTimeout(() => {
+            plugins.SplashScreen.hide().catch(() => {});
+        }, 250);
+    }
+
+    if (plugins.App && typeof plugins.App.addListener === 'function') {
+        let lastBackTs = 0;
+        plugins.App.addListener('backButton', () => {
+            const popover = document.getElementById('userMenuPopover');
+            if (popover && !popover.hidden && typeof closeUserMenu === 'function') {
+                closeUserMenu();
+                return;
+            }
+            const modalOrder = ['iosInstallModal', 'guideModal', 'onboardingModal', 'accountModal', 'authModal', 'readerModal', 'detailModal'];
+            for (const id of modalOrder) {
+                const el = document.getElementById(id);
+                if (el && el.style.display === 'flex') {
+                    closeModal(id);
+                    return;
+                }
+            }
+            if (state.currentSection && state.currentSection !== 'homeSection') {
+                showHome();
+                window.scrollTo({ top: 0, behavior: 'auto' });
+                return;
+            }
+            const now = Date.now();
+            if (now - lastBackTs < 2000) {
+                plugins.App.exitApp();
+            } else {
+                lastBackTs = now;
+                showToast('Tekan kembali sekali lagi untuk keluar');
+            }
+        });
+    }
+}
+
+function initPWA() {
+    if (isCapacitorNative()) {
+        // Di dalam aplikasi native APK, aset sudah dibundel lokal & tidak perlu banner install.
+        updateInstallUI(false);
+        return;
+    }
+
+    if ('serviceWorker' in navigator) {
+        const host = window.location.hostname;
+        const canRegister = window.location.protocol === 'https:' || host === 'localhost' || host === '127.0.0.1';
+        if (canRegister) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js?v=20261223-04').catch((err) => {
+                    console.warn('[PWA] Gagal daftar service worker:', err);
+                });
+            });
+        }
+    }
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        deferredInstallPrompt = event;
+        updateInstallUI(true);
+    });
+
+    window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        updateInstallUI(false);
+        showToast('KomikuNow siap dibuka dari layar utama.');
+    });
+
+    // Tampilkan petunjuk install di iOS Safari jika belum standalone
+    if (isIOSDevice() && !isStandaloneApp()) {
+        updateInstallUI(true);
+    } else {
+        updateInstallUI(false);
+    }
+}
+
+// =============================================
+// Grid Layout Switcher (2x2 / 3x3 / 4x4)
+// =============================================
+const GRID_COLS_KEY = 'komikunow_grid_cols';
+
+function getGridCols() {
+    const attr = document.documentElement.getAttribute('data-grid-cols');
+    if (attr === '2' || attr === '3' || attr === '4') return attr;
+    try {
+        const saved = localStorage.getItem(GRID_COLS_KEY);
+        if (saved === '2' || saved === '3' || saved === '4') return saved;
+    } catch (e) { /* ignore */ }
+    return '2';
+}
+
+function syncGridSwitchers(cols) {
+    document.querySelectorAll('[data-grid-cols-btn]').forEach(btn => {
+        const active = btn.dataset.gridColsBtn === cols;
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+}
+
+function setGridCols(cols) {
+    const valid = (cols === '3' || cols === '4') ? cols : '2';
+    document.documentElement.setAttribute('data-grid-cols', valid);
+    try { localStorage.setItem(GRID_COLS_KEY, valid); } catch (e) { /* ignore */ }
+    syncGridSwitchers(valid);
+    if (state.currentSection === 'filterSection' && typeof renderFilterResults === 'function') {
+        renderFilterResults(false);
+    }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    syncGridSwitchers(getGridCols());
     bindSearchClear('searchInput');
-    // Tautan langsung, mis. https://.../Web_Komik/#filter?genre=Action,Romance
+    initNativeApp();
+    initPWA();
+    const readerPanels = document.getElementById('readerPanels');
+    if (readerPanels) {
+        readerPanels.addEventListener('click', (e) => {
+            if (e.target.closest('button, a')) return;
+            const rm = document.getElementById('readerModal');
+            if (rm) rm.classList.toggle('reader-chrome-hidden');
+        });
+    }
+    // Shortcut dari manifest / tautan langsung
     if (applyFilterHash(location.hash)) showFilter();
+    else if (location.hash === '#latest') showLatest();
+    else if (location.hash === '#popular') showPopular();
+    else if (location.hash === '#bookmarks') showBookmarks();
 });
 
 // Hash diubah manual / tombol back-forward saat halaman sudah terbuka.
@@ -2543,13 +2772,21 @@ function exitReader() {
 // =============================================
 
 function showModal(modalId) {
-    document.getElementById(modalId).style.display = 'flex';
+    const el = document.getElementById(modalId);
+    if (!el) return;
+    if (modalId === 'readerModal') el.classList.remove('reader-chrome-hidden');
+    el.style.display = 'flex';
     document.body.style.overflow = 'hidden';
 }
 
 function closeModal(modalId) {
-    document.getElementById(modalId).style.display = 'none';
-    if (modalId === 'readerModal') state.isReaderOpen = false;
+    const el = document.getElementById(modalId);
+    if (!el) return;
+    el.style.display = 'none';
+    if (modalId === 'readerModal') {
+        state.isReaderOpen = false;
+        el.classList.remove('reader-chrome-hidden');
+    }
     if (!document.querySelector('.modal-overlay[style*="flex"]')) {
         document.body.style.overflow = '';
     }

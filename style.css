@@ -33,6 +33,10 @@
 
 html {
     scroll-behavior: smooth;
+    overflow-x: hidden;
+    overflow-x: clip;
+    width: 100%;
+    max-width: 100%;
 }
 
 body {
@@ -40,7 +44,10 @@ body {
     background: var(--bg-primary);
     color: var(--text-primary);
     min-height: 100vh;
+    width: 100%;
+    max-width: 100%;
     overflow-x: hidden;
+    overflow-x: clip;
     font-size: 15px;
     line-height: 1.55;
 }
@@ -102,18 +109,18 @@ select:focus-visible,
     z-index: 1000;
     background: rgba(11, 12, 16, 0.92);
     backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     border-bottom: 1px solid var(--border);
-    padding: 0.75rem 0;
+    padding: calc(0.75rem + env(safe-area-inset-top, 0px)) 0 0.75rem;
 }
 
 .nav-container {
     max-width: 1400px;
     margin: 0 auto;
-    padding: 0 1.5rem;
+    padding: 0 max(1.5rem, env(safe-area-inset-right, 0px)) 0 max(1.5rem, env(safe-area-inset-left, 0px));
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 1.5rem;
+    gap: 1.25rem;
 }
 
 .logo {
@@ -232,6 +239,7 @@ select:focus-visible,
     display: flex;
     list-style: none;
     gap: 0.35rem;
+    margin-left: auto;
 }
 
 .nav-links a {
@@ -273,6 +281,7 @@ select:focus-visible,
    Main Container
    ============================================= */
 .container {
+    width: 100%;
     max-width: 1400px;
     margin: 0 auto;
     padding: 1.5rem 1.5rem 3rem;
@@ -280,6 +289,8 @@ select:focus-visible,
 
 .section-block {
     margin-bottom: 3rem;
+    min-width: 0;
+    max-width: 100%;
 }
 
 .section-popular {
@@ -287,6 +298,7 @@ select:focus-visible,
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     padding: 1.5rem;
+    overflow: hidden;
 }
 
 .section-genres {
@@ -825,6 +837,7 @@ select:focus-visible,
     transition: border-color 0.2s ease, transform 0.2s ease;
     cursor: pointer;
     position: relative;
+    min-width: 0;
     animation: fadeInUp 0.35s ease both;
 }
 
@@ -834,6 +847,7 @@ select:focus-visible,
 }
 
 .manga-card:hover .manga-title {
+    overflow-wrap: anywhere;
     color: var(--accent-text);
 }
 
@@ -1005,6 +1019,7 @@ select:focus-visible,
 }
 
 .manga-title {
+    overflow-wrap: anywhere;
     font-size: 0.82rem;
     font-weight: 600;
     margin-bottom: 0.3rem;
@@ -1021,6 +1036,7 @@ select:focus-visible,
     display: flex;
     align-items: center;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 0.35rem;
     font-size: 0.7rem;
     color: var(--text-secondary);
@@ -1456,7 +1472,6 @@ select:focus-visible,
 .chapter-item:hover {
     background: var(--accent-primary);
     border-color: var(--accent-primary);
-    transform: translateX(5px);
 }
 
 .chapter-item:hover .chapter-number,
@@ -1500,9 +1515,11 @@ select:focus-visible,
     background: var(--bg-primary);
     width: 100%;
     height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
 }
 
 .reader-header {
@@ -1521,6 +1538,22 @@ select:focus-visible,
 
 .reader-header.hidden {
     transform: translateY(-100%);
+    pointer-events: none;
+}
+
+.reader-modal-overlay.reader-chrome-hidden .reader-header {
+    transform: translateY(-100%);
+    pointer-events: none;
+}
+
+.reader-modal-overlay.reader-chrome-hidden .reader-footer {
+    transform: translateY(100%);
+    opacity: 0;
+    pointer-events: none;
+}
+
+.reader-footer {
+    transition: transform 0.25s ease, opacity 0.25s ease;
 }
 
 .btn-back {
@@ -1849,29 +1882,74 @@ select:focus-visible,
 }
 
 @media (max-width: 768px) {
+    body {
+        padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+        overflow-x: hidden;
+        overflow-x: clip;
+    }
+
+    .navbar {
+        width: 100%;
+        max-width: 100%;
+        padding: calc(0.6rem + env(safe-area-inset-top, 0px)) 0 0.65rem;
+    }
+
     .nav-container {
-        flex-direction: column;
-        gap: 0.7rem;
-        padding: 0.8rem 1rem;
+        width: 100%;
+        max-width: 100%;
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.6rem 0.75rem;
+        padding: 0 max(1rem, env(safe-area-inset-right, 0px)) 0 max(1rem, env(safe-area-inset-left, 0px));
+    }
+
+    .logo {
+        order: 1;
+        font-size: 1.25rem;
+    }
+
+    .nav-auth-item {
+        order: 2;
+        margin-left: auto;
     }
 
     .nav-search {
         order: 3;
+        flex: 1 0 100%;
         width: 100%;
-        max-width: none;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .nav-search form {
+        width: 100%;
+        max-width: 100%;
     }
 
     .nav-links {
-        order: 2;
-        width: 100%;
-        justify-content: center;
-        flex-wrap: wrap;
+        display: none;
     }
 
     .nav-links a {
         padding: 0.5rem 0.85rem;
         font-size: 0.8rem;
         min-height: 44px;
+    }
+
+    .toast, .error-toast {
+        top: calc(14px + env(safe-area-inset-top, 0px));
+        right: 12px;
+        left: 12px;
+        max-width: none;
+    }
+
+    .reader-header {
+        padding-top: calc(0.6rem + env(safe-area-inset-top, 0px));
+    }
+
+    .reader-footer {
+        padding-bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
     }
 
     .source-tab,
@@ -1881,25 +1959,49 @@ select:focus-visible,
     }
 
     .section-popular {
-        padding: 1rem;
+        padding: 1rem 0.85rem;
+        overflow: hidden;
     }
 
+    #popularGrid,
     .section-popular .manga-grid {
         display: flex;
+        align-items: flex-start;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
         overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
         scroll-snap-type: x mandatory;
-        gap: 0.75rem;
-        padding-bottom: 0.5rem;
+        gap: 0.7rem;
+        padding-bottom: 0.45rem;
         min-height: 0;
     }
 
+    .section-popular .manga-grid::-webkit-scrollbar {
+        display: none;
+    }
+
     .section-popular .manga-card {
-        flex: 0 0 148px;
+        flex: 0 0 142px;
         scroll-snap-align: start;
     }
 
     .container {
-        padding: 1rem 1rem 2.5rem;
+        padding: 0.9rem max(0.85rem, env(safe-area-inset-right, 0px)) 2.5rem max(0.85rem, env(safe-area-inset-left, 0px));
+    }
+
+    .source-tabs {
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        max-width: 100%;
+    }
+
+    .source-tab {
+        padding: 0.45rem 0.78rem;
+        font-size: 0.8rem;
+        min-height: 44px;
     }
 
 
@@ -1985,6 +2087,568 @@ select:focus-visible,
 
     .chapter-date {
         font-size: 0.65rem;
+    }
+}
+
+/* =============================================
+   Mobile App Shell (Bottom Nav & PWA Install UI)
+   ============================================= */
+.mobile-bottom-nav {
+    display: none;
+}
+
+html.is-native-app .notice-bar {
+    display: none !important;
+}
+
+.user-menu-install[hidden],
+.pwa-install-banner[hidden] {
+    display: none !important;
+}
+
+.user-menu-install i {
+    color: var(--accent-text);
+}
+
+.pwa-install-banner {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 960;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: min(390px, calc(100vw - 2rem));
+    padding: 0.75rem 0.75rem 0.75rem 0.85rem;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    animation: fadeIn 0.2s ease;
+}
+
+.pwa-banner-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    flex-shrink: 0;
+    display: block;
+}
+
+.pwa-banner-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.pwa-banner-text strong {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.2;
+}
+
+.pwa-banner-text span {
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+    line-height: 1.3;
+}
+
+.pwa-banner-btn {
+    flex-shrink: 0;
+    min-height: 40px;
+    padding: 0 0.95rem;
+    border: none;
+    border-radius: var(--radius-md);
+    background: var(--accent-primary);
+    color: #FFFFFF;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.14s ease, opacity 0.14s ease;
+}
+
+.pwa-banner-btn:hover {
+    background: var(--accent-hover);
+}
+
+.pwa-banner-btn:active {
+    opacity: 0.88;
+}
+
+.pwa-banner-btn:focus-visible,
+.pwa-banner-close:focus-visible,
+.mobile-nav-item:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: -2px;
+}
+
+.pwa-banner-close {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.pwa-banner-close:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary);
+}
+
+.ios-install-modal {
+    max-width: 420px;
+    padding: 1.75rem 1.5rem 1.5rem;
+}
+
+.ios-install-head {
+    text-align: center;
+    margin-bottom: 1.25rem;
+}
+
+.ios-install-logo {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+    margin: 0 auto 0.85rem;
+    display: block;
+}
+
+.ios-install-head h2 {
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 0.35rem;
+}
+
+.ios-install-head p {
+    font-size: 0.88rem;
+    color: var(--text-secondary);
+    line-height: 1.45;
+}
+
+.ios-install-steps {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 1.35rem;
+}
+
+.ios-install-steps li {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 0.75rem 0.85rem;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: var(--text-primary);
+}
+
+.ios-step-num {
+    flex-shrink: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent-primary);
+    color: #FFFFFF;
+    font-size: 0.78rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 1px;
+}
+
+.ios-install-done {
+    width: 100%;
+    justify-content: center;
+    min-height: 46px;
+}
+
+@media (max-width: 768px) {
+    .mobile-bottom-nav {
+        display: flex;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 950;
+        height: calc(62px + env(safe-area-inset-bottom, 0px));
+        padding: 0.35rem max(0.35rem, env(safe-area-inset-right, 0px)) calc(0.35rem + env(safe-area-inset-bottom, 0px)) max(0.35rem, env(safe-area-inset-left, 0px));
+        background: rgba(20, 22, 29, 0.96);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+        border-top: 1px solid var(--border);
+        align-items: stretch;
+        justify-content: space-around;
+        gap: 2px;
+    }
+
+    .mobile-nav-item {
+        position: relative;
+        flex: 1;
+        min-width: 48px;
+        min-height: 48px;
+        border: none;
+        border-radius: var(--radius-sm);
+        background: transparent;
+        color: var(--text-secondary);
+        font-family: inherit;
+        font-size: 0.7rem;
+        font-weight: 600;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 4px 2px;
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        transition: color 0.14s ease, background-color 0.14s ease, opacity 0.12s ease;
+    }
+
+    .mobile-nav-item i {
+        font-size: 1.08rem;
+        line-height: 1;
+    }
+
+    .mobile-nav-item span {
+        line-height: 1.1;
+        white-space: nowrap;
+    }
+
+    .mobile-nav-item:active {
+        opacity: 0.78;
+        background: rgba(255, 255, 255, 0.05);
+    }
+
+    .mobile-nav-item.active {
+        color: var(--accent-text);
+    }
+
+    .mobile-nav-item.active::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        width: 28px;
+        height: 3px;
+        border-radius: 0 0 3px 3px;
+        background: var(--accent-primary);
+    }
+
+    .mobile-nav-icon-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .mobile-nav-badge {
+        position: absolute;
+        top: -6px;
+        right: -12px;
+        min-width: 17px;
+        height: 17px;
+        padding: 0 4px;
+        border-radius: 999px;
+        background: var(--accent-primary);
+        color: #FFFFFF;
+        font-size: 0.65rem;
+        font-weight: 700;
+        line-height: 17px;
+        text-align: center;
+    }
+
+    .mobile-nav-badge.is-empty {
+        display: none;
+    }
+
+    .pwa-install-banner {
+        left: 0.75rem;
+        right: 0.75rem;
+        bottom: calc(62px + env(safe-area-inset-bottom, 0px) + 0.65rem);
+        width: auto;
+    }
+
+    .pwa-banner-btn {
+        min-height: 44px;
+    }
+
+    .pwa-banner-close {
+        width: 44px;
+        height: 44px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pwa-install-banner {
+        animation: none;
+    }
+    .mobile-nav-item,
+    .pwa-banner-btn,
+    .pwa-banner-close {
+        transition: none;
+    }
+}
+
+/* =============================================
+   Grid Layout Switcher (2x2 / 3x3 / 4x4)
+   ============================================= */
+.grid-controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    margin-bottom: 1rem;
+    max-width: 100%;
+}
+
+.grid-controls-row .source-tabs {
+    margin-bottom: 0;
+}
+
+.header-actions-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.grid-layout-switcher {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 3px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    flex-shrink: 0;
+    max-width: 100%;
+}
+
+.grid-layout-label {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    color: var(--text-secondary);
+    font-size: 0.8rem;
+}
+
+.grid-layout-btn {
+    min-height: 36px;
+    min-width: 44px;
+    padding: 0 0.6rem;
+    border: none;
+    border-radius: calc(var(--radius-md) - 3px);
+    background: transparent;
+    color: var(--text-secondary);
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+    white-space: nowrap;
+}
+
+.grid-layout-btn:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.grid-layout-btn[aria-pressed="true"] {
+    background: var(--accent-primary);
+    color: #FFFFFF;
+}
+
+.grid-layout-btn:focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 1px;
+}
+
+/* Mode 3 kolom (3x3) */
+html[data-grid-cols="3"] .manga-grid,
+html[data-grid-cols="3"] #popularGrid,
+html[data-grid-cols="3"] #filterGrid.is-compact-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 1rem;
+    overflow-x: visible !important;
+}
+
+html[data-grid-cols="3"] .section-popular .manga-card {
+    flex: initial !important;
+}
+
+/* Mode 4 kolom (4x4) */
+html[data-grid-cols="4"] .manga-grid,
+html[data-grid-cols="4"] #popularGrid,
+html[data-grid-cols="4"] #filterGrid.is-compact-grid {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    gap: 0.9rem;
+    overflow-x: visible !important;
+}
+
+html[data-grid-cols="4"] .section-popular .manga-card {
+    flex: initial !important;
+}
+
+@media (max-width: 768px) {
+    .grid-controls-row {
+        gap: 0.55rem;
+    }
+
+    .grid-layout-btn {
+        min-height: 40px;
+        min-width: 44px;
+        font-size: 0.76rem;
+        padding: 0 0.55rem;
+    }
+
+    html[data-grid-cols="3"] .manga-grid,
+    html[data-grid-cols="3"] #popularGrid,
+    html[data-grid-cols="3"] #filterGrid.is-compact-grid {
+        gap: 0.45rem !important;
+    }
+
+    html[data-grid-cols="3"] .manga-card {
+        border-radius: 8px;
+    }
+
+    html[data-grid-cols="3"] .manga-cover .type-badge {
+        top: 4px;
+        left: 4px;
+        padding: 2px 4px;
+        font-size: 0.5rem;
+        gap: 2px;
+    }
+
+    html[data-grid-cols="3"] .manga-cover .type-badge .flag {
+        display: none;
+    }
+
+    html[data-grid-cols="3"] .manga-cover .rating-badge {
+        top: 4px;
+        right: 4px;
+        padding: 2px 4px;
+        font-size: 0.5rem;
+        border-radius: 4px;
+    }
+
+    html[data-grid-cols="3"] .manga-cover .hot-badge,
+    html[data-grid-cols="3"] .manga-cover .new-badge,
+    html[data-grid-cols="3"] .manga-cover .source-badge {
+        bottom: 4px;
+        left: 4px;
+        padding: 1px 4px;
+        font-size: 0.48rem;
+        border-radius: 4px;
+    }
+
+    html[data-grid-cols="3"] .manga-cover .time-badge {
+        display: none;
+    }
+
+    html[data-grid-cols="3"] .manga-info {
+        padding: 0.4rem 0.38rem;
+    }
+
+    html[data-grid-cols="3"] .manga-title {
+        font-size: 0.7rem;
+        line-height: 1.24;
+        margin-bottom: 0.22rem;
+    }
+
+    html[data-grid-cols="3"] .manga-meta {
+        font-size: 0.56rem;
+        gap: 0.18rem;
+    }
+
+    html[data-grid-cols="3"] .manga-status {
+        font-size: 0.5rem;
+        padding: 1px 5px;
+    }
+
+    html[data-grid-cols="3"] .manga-source-tag {
+        display: none;
+    }
+
+    html[data-grid-cols="4"] .manga-grid,
+    html[data-grid-cols="4"] #popularGrid,
+    html[data-grid-cols="4"] #filterGrid.is-compact-grid {
+        gap: 0.35rem !important;
+    }
+
+    html[data-grid-cols="4"] .manga-card {
+        border-radius: 6px;
+    }
+
+    html[data-grid-cols="4"] .manga-cover .type-badge,
+    html[data-grid-cols="4"] .manga-cover .time-badge,
+    html[data-grid-cols="4"] .manga-cover .hot-badge,
+    html[data-grid-cols="4"] .manga-cover .new-badge,
+    html[data-grid-cols="4"] .manga-cover .source-badge {
+        display: none;
+    }
+
+    html[data-grid-cols="4"] .manga-cover .rating-badge {
+        top: 3px;
+        right: 3px;
+        padding: 1px 3px;
+        font-size: 0.46rem;
+        border-radius: 4px;
+    }
+
+    html[data-grid-cols="4"] .manga-info {
+        padding: 0.28rem 0.25rem;
+    }
+
+    html[data-grid-cols="4"] .manga-title {
+        font-size: 0.6rem;
+        line-height: 1.2;
+        margin-bottom: 0.12rem;
+    }
+
+    html[data-grid-cols="4"] .manga-meta {
+        font-size: 0.5rem;
+        gap: 0;
+        flex-wrap: nowrap;
+        white-space: nowrap;
+        overflow: hidden;
+    }
+
+    html[data-grid-cols="4"] .manga-meta-left,
+    html[data-grid-cols="4"] .manga-status,
+    html[data-grid-cols="4"] .manga-source-tag {
+        display: none;
+    }
+
+    html[data-grid-cols="4"] .manga-meta > span:last-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 100%;
     }
 }
 
@@ -2409,6 +3073,46 @@ select:focus-visible,
 }
 
 @media (max-width: 640px) {
+    .filter-toolbar {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 0.55rem;
+        align-items: center;
+    }
+
+    .filter-search-box {
+        grid-column: 1 / -1;
+        min-width: 0;
+        width: 100%;
+    }
+
+    .filter-toggle-btn {
+        justify-content: center;
+    }
+
+    .filter-genre-search-box {
+        min-width: 0;
+        width: 100%;
+        max-width: none;
+    }
+
+    .filter-sort-wrap {
+        display: flex;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .filter-sort-wrap select {
+        flex: 1;
+        width: 100%;
+        min-width: 0;
+    }
+
+    .filter-toolbar .grid-layout-switcher {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+
     .filter-panel {
         padding: 1rem;
     }
@@ -2445,7 +3149,9 @@ select:focus-visible,
 /* Pilihan sumber (Shinigami / Voratoon) di atas grid Update Terbaru */
 .source-tabs {
     display: flex;
-    gap: 0.6rem;
+    flex-wrap: wrap;
+    gap: 0.55rem;
+    max-width: 100%;
     margin-bottom: 1rem;
 }
 
@@ -3608,6 +4314,8 @@ select:focus-visible,
 
     .onboarding-steps {
         gap: 0.45rem;
+        flex-wrap: wrap;
+        justify-content: center;
     }
 
     .onboarding-step {

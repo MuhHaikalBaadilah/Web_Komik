@@ -1,0 +1,32 @@
+{
+  "appId": "id.komikunow.app",
+  "appName": "KomikuNow",
+  "webDir": "www",
+  "backgroundColor": "#0B0C10",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": false
+  },
+  "android": {
+    "backgroundColor": "#0B0C10",
+    "allowMixedContent": false,
+    "captureInput": false,
+    "webContentsDebuggingEnabled": true
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 900,
+      "launchAutoHide": true,
+      "launchFadeOutDuration": 220,
+      "backgroundColor": "#0B0C10",
+      "showSpinner": false,
+      "splashFullScreen": true,
+      "splashImmersive": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0B0C10",
+      "overlaysWebView": false
+    }
+  }
+}

@@ -2,10 +2,18 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>KomikuNow - Baca Manga, Manhwa, Manhua Gratis</title>
     <meta name="description" content="Baca ribuan judul manga, manhwa, dan manhua terbaru secara gratis. Update setiap hari!">
     <meta name="theme-color" content="#0B0C10">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="KomikuNow">
+    <link rel="manifest" href="manifest.webmanifest?v=20261221-01">
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 
     <!-- Sambungkan lebih awal ke host eksternal (hemat ~100-300 ms per host) -->
     <link rel="preconnect" href="https://api.shinigami.io" crossorigin>
@@ -19,7 +27,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 
-    <link rel="stylesheet" href="style.css?v=20261215-02">
+    <link rel="stylesheet" href="style.css?v=20261223-04">
+    <script>try{var gc=localStorage.getItem('komikunow_grid_cols');if(gc==='2'||gc==='3'||gc==='4')document.documentElement.setAttribute('data-grid-cols',gc);}catch(e){}</script>
 
     <!-- Font & ikon dimuat NON-blocking (media=print -> all saat selesai), font-display=swap -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
@@ -63,7 +72,8 @@
                 <li><a href="#" onclick="showBookmarks()" id="bookmarkNavLink" title="Bookmark" aria-label="Bookmark">
                     <i class="fas fa-bookmark"></i> <span id="bookmarkCount">0</span>
                 </a></li>
-                <li class="nav-auth-item" id="navAuthItem">
+            </ul>
+            <div class="nav-auth-item" id="navAuthItem">
                     <button type="button" class="nav-user-trigger" id="userMenuBtn" onclick="toggleUserMenu()" aria-haspopup="menu" aria-expanded="false" aria-controls="userMenuPopover" aria-label="Menu akun">
                         <i class="far fa-user" id="navUserIcon" aria-hidden="true"></i>
                         <span class="avatar-initial" id="navUserInitial" hidden></span>
@@ -115,13 +125,15 @@
                             <button type="button" class="user-menu-item" role="menuitem" onclick="closeUserMenu();openGuideModal();">
                                 <i class="far fa-circle-question" aria-hidden="true"></i><span>Panduan</span>
                             </button>
+                            <button type="button" class="user-menu-item user-menu-install" id="installAppMenuItem" role="menuitem" onclick="closeUserMenu();promptInstallApp();" hidden>
+                                <i class="fas fa-mobile-screen-button" aria-hidden="true"></i><span>Install Aplikasi</span>
+                            </button>
                             <button type="button" class="user-menu-item user-menu-logout" id="popoverLogoutBtn" role="menuitem" onclick="closeUserMenu();logoutGoogle();" hidden>
                                 <i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Keluar</span>
                             </button>
                         </div>
                     </div>
-                </li>
-            </ul>
+            </div>
         </div>
     </nav>
 
@@ -154,11 +166,19 @@
                     </div>
                     <a href="#" class="view-all" onclick="showLatest()">Lihat semua</a>
                 </div>
-                <div class="source-tabs" id="sourceTabs" role="tablist" aria-label="Sumber komik" hidden>
-                    <button type="button" class="source-tab" role="tab" id="srcAll" data-src="all" aria-selected="false">Semua</button>
-                    <button type="button" class="source-tab" role="tab" id="srcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
-                    <button type="button" class="source-tab" role="tab" id="srcVoratoon" data-src="voratoon" aria-selected="false">Voratoon</button>
-                    <button type="button" class="source-tab" role="tab" id="srcDoujindesu" data-src="doujindesu" aria-selected="false">DoujinDesu</button>
+                <div class="grid-controls-row">
+                    <div class="source-tabs" id="sourceTabs" role="tablist" aria-label="Sumber komik" hidden>
+                        <button type="button" class="source-tab" role="tab" id="srcAll" data-src="all" aria-selected="false">Semua</button>
+                        <button type="button" class="source-tab" role="tab" id="srcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
+                        <button type="button" class="source-tab" role="tab" id="srcVoratoon" data-src="voratoon" aria-selected="false">Voratoon</button>
+                        <button type="button" class="source-tab" role="tab" id="srcDoujindesu" data-src="doujindesu" aria-selected="false">DoujinDesu</button>
+                    </div>
+                    <div class="grid-layout-switcher" role="group" aria-label="Susunan kolom komik">
+                        <span class="grid-layout-label"><i class="fas fa-grip" aria-hidden="true"></i></span>
+                        <button type="button" class="grid-layout-btn" data-grid-cols-btn="2" onclick="setGridCols('2')" aria-pressed="true" aria-label="Susunan 2 kolom">2x2</button>
+                        <button type="button" class="grid-layout-btn" data-grid-cols-btn="3" onclick="setGridCols('3')" aria-pressed="false" aria-label="Susunan 3 kolom">3x3</button>
+                        <button type="button" class="grid-layout-btn" data-grid-cols-btn="4" onclick="setGridCols('4')" aria-pressed="false" aria-label="Susunan 4 kolom">4x4</button>
+                    </div>
                 </div>
                 <div class="manga-grid" id="latestGrid">
                     <!-- Cards rendered by JS -->
@@ -228,14 +248,22 @@
         <section id="latestSection" style="display: none;">
             <div class="section-header">
                 <h2><i class="fas fa-fire"></i> Update Terbaru</h2>
-                <div class="page-controls">
-                    <button class="btn-icon" onclick="changeLatestPage(-1)" id="prevPage" title="Sebelumnya" aria-label="Halaman sebelumnya">
-                        <i class="fas fa-chevron-left"></i>
-                    </button>
-                    <span id="pageInfo" class="page-info">Hal 1</span>
-                    <button class="btn-icon" onclick="changeLatestPage(1)" id="nextPage" title="Berikutnya" aria-label="Halaman berikutnya">
-                        <i class="fas fa-chevron-right"></i>
-                    </button>
+                <div class="header-actions-group">
+                    <div class="grid-layout-switcher" role="group" aria-label="Susunan kolom komik">
+                        <span class="grid-layout-label"><i class="fas fa-grip" aria-hidden="true"></i></span>
+                        <button type="button" class="grid-layout-btn" data-grid-cols-btn="2" onclick="setGridCols('2')" aria-pressed="true" aria-label="Susunan 2 kolom">2x2</button>
+                        <button type="button" class="grid-layout-btn" data-grid-cols-btn="3" onclick="setGridCols('3')" aria-pressed="false" aria-label="Susunan 3 kolom">3x3</button>
+                        <button type="button" class="grid-layout-btn" data-grid-cols-btn="4" onclick="setGridCols('4')" aria-pressed="false" aria-label="Susunan 4 kolom">4x4</button>
+                    </div>
+                    <div class="page-controls">
+                        <button class="btn-icon" onclick="changeLatestPage(-1)" id="prevPage" title="Sebelumnya" aria-label="Halaman sebelumnya">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <span id="pageInfo" class="page-info">Hal 1</span>
+                        <button class="btn-icon" onclick="changeLatestPage(1)" id="nextPage" title="Berikutnya" aria-label="Halaman berikutnya">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
                 </div>
             </div>
             <div class="manga-grid" id="latestFullGrid">
@@ -257,6 +285,12 @@
         <section id="popularSection" style="display: none;">
             <div class="section-header">
                 <h2><i class="fas fa-chart-line" aria-hidden="true"></i> Komik Populer</h2>
+                <div class="grid-layout-switcher" role="group" aria-label="Susunan kolom komik">
+                    <span class="grid-layout-label"><i class="fas fa-grip" aria-hidden="true"></i></span>
+                    <button type="button" class="grid-layout-btn" data-grid-cols-btn="2" onclick="setGridCols('2')" aria-pressed="true" aria-label="Susunan 2 kolom">2x2</button>
+                    <button type="button" class="grid-layout-btn" data-grid-cols-btn="3" onclick="setGridCols('3')" aria-pressed="false" aria-label="Susunan 3 kolom">3x3</button>
+                    <button type="button" class="grid-layout-btn" data-grid-cols-btn="4" onclick="setGridCols('4')" aria-pressed="false" aria-label="Susunan 4 kolom">4x4</button>
+                </div>
             </div>
             <div class="source-tabs" id="popularFullSourceTabs" role="tablist" aria-label="Sumber komik populer" hidden>
                 <button type="button" class="source-tab" role="tab" id="popFullSrcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
@@ -305,6 +339,12 @@
                         <option value="popular">Terpopuler</option>
                         <option value="rating">Rating tertinggi</option>
                     </select>
+                </div>
+                <div class="grid-layout-switcher" role="group" aria-label="Susunan kolom komik">
+                    <span class="grid-layout-label"><i class="fas fa-grip" aria-hidden="true"></i></span>
+                    <button type="button" class="grid-layout-btn" data-grid-cols-btn="2" onclick="setGridCols('2')" aria-pressed="true" aria-label="Susunan 2 kolom">2x2</button>
+                    <button type="button" class="grid-layout-btn" data-grid-cols-btn="3" onclick="setGridCols('3')" aria-pressed="false" aria-label="Susunan 3 kolom">3x3</button>
+                    <button type="button" class="grid-layout-btn" data-grid-cols-btn="4" onclick="setGridCols('4')" aria-pressed="false" aria-label="Susunan 4 kolom">4x4</button>
                 </div>
             </div>
 
@@ -738,6 +778,73 @@
         </div>
     </div>
 
+    <!-- Mobile Bottom Navigation Bar (tampil hanya di layar mobile <= 768px) -->
+    <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navigasi utama mobile">
+        <button type="button" class="mobile-nav-item active" data-section="homeSection" onclick="showHome()" aria-current="page">
+            <i class="fas fa-house" aria-hidden="true"></i>
+            <span>Home</span>
+        </button>
+        <button type="button" class="mobile-nav-item" data-section="latestSection" onclick="showLatest()">
+            <i class="fas fa-clock" aria-hidden="true"></i>
+            <span>Terbaru</span>
+        </button>
+        <button type="button" class="mobile-nav-item" data-section="popularSection" onclick="showPopular()">
+            <i class="fas fa-fire" aria-hidden="true"></i>
+            <span>Populer</span>
+        </button>
+        <button type="button" class="mobile-nav-item" data-section="filterSection" onclick="showFilter()">
+            <i class="fas fa-compass" aria-hidden="true"></i>
+            <span>Genre</span>
+        </button>
+        <button type="button" class="mobile-nav-item" data-section="bookmarksSection" onclick="showBookmarks()">
+            <span class="mobile-nav-icon-wrap">
+                <i class="fas fa-bookmark" aria-hidden="true"></i>
+                <span class="mobile-nav-badge" id="mobileBookmarkCount">0</span>
+            </span>
+            <span>Simpan</span>
+        </button>
+    </nav>
+
+    <!-- Banner Install Aplikasi (PWA) -->
+    <aside class="pwa-install-banner" id="pwaInstallBanner" role="region" aria-label="Pasang aplikasi KomikuNow" hidden>
+        <img src="icons/icon-192.png" alt="Ikon KomikuNow" class="pwa-banner-icon" width="44" height="44">
+        <div class="pwa-banner-text">
+            <strong>Pasang KomikuNow</strong>
+            <span>Buka cepat seperti aplikasi dari layar utama</span>
+        </div>
+        <button type="button" class="pwa-banner-btn" id="pwaInstallBtn" onclick="promptInstallApp()">Install</button>
+        <button type="button" class="pwa-banner-close" id="pwaDismissBtn" onclick="dismissInstallBanner()" aria-label="Tutup tawaran install">
+            <i class="fas fa-xmark" aria-hidden="true"></i>
+        </button>
+    </aside>
+
+    <!-- Modal Panduan Install di iOS Safari -->
+    <div class="modal-overlay" id="iosInstallModal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="iosInstallTitle">
+        <div class="modal-content ios-install-modal">
+            <button type="button" class="modal-close" onclick="closeModal('iosInstallModal')" aria-label="Tutup"><i class="fas fa-times" aria-hidden="true"></i></button>
+            <div class="ios-install-head">
+                <img src="icons/icon-192.png" alt="" width="56" height="56" class="ios-install-logo">
+                <h2 id="iosInstallTitle">Pasang di iPhone / iPad</h2>
+                <p>KomikuNow bisa dipasang langsung ke layar utama lewat Safari.</p>
+            </div>
+            <ol class="ios-install-steps">
+                <li>
+                    <span class="ios-step-num">1</span>
+                    <span>Ketuk ikon <strong>Bagikan</strong> (<i class="fas fa-arrow-up-from-bracket" aria-hidden="true"></i>) di bagian bawah Safari.</span>
+                </li>
+                <li>
+                    <span class="ios-step-num">2</span>
+                    <span>Geser ke bawah lalu pilih <strong>Tambah ke Layar Utama</strong>.</span>
+                </li>
+                <li>
+                    <span class="ios-step-num">3</span>
+                    <span>Ketuk <strong>Tambah</strong> di pojok kanan atas. KomikuNow siap dibuka tanpa bar browser.</span>
+                </li>
+            </ol>
+            <button type="button" class="btn-read ios-install-done" onclick="closeModal('iosInstallModal')">Mengerti</button>
+        </div>
+    </div>
+
     <!-- Loading Spinner -->
     <div class="loading-spinner" id="loadingSpinner" style="display: none;">
         <div class="spinner"></div>
@@ -756,6 +863,6 @@
     <script src="shinigami.js?v=20261215-01" defer></script>
     <script src="voratoon.js?v=20261215-01" defer></script>
     <script src="doujindesu.js?v=20261215-01" defer></script>
-    <script src="app.js?v=20261215-02" defer></script>
+    <script src="app.js?v=20261223-04" defer></script>
 </body>
 </html>
