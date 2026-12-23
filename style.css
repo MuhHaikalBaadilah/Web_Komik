@@ -1883,7 +1883,7 @@ select:focus-visible,
 
 @media (max-width: 768px) {
     body {
-        padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: calc(92px + env(safe-area-inset-bottom, 0px));
         overflow-x: hidden;
         overflow-x: clip;
     }
@@ -2287,71 +2287,58 @@ html.is-native-app .notice-bar {
     .mobile-bottom-nav {
         display: flex;
         position: fixed;
-        left: 0;
-        right: 0;
-        bottom: 0;
+        left: max(14px, env(safe-area-inset-left, 0px));
+        right: max(14px, env(safe-area-inset-right, 0px));
+        bottom: calc(14px + env(safe-area-inset-bottom, 0px));
         z-index: 950;
-        height: calc(62px + env(safe-area-inset-bottom, 0px));
-        padding: 0.35rem max(0.35rem, env(safe-area-inset-right, 0px)) calc(0.35rem + env(safe-area-inset-bottom, 0px)) max(0.35rem, env(safe-area-inset-left, 0px));
-        background: rgba(20, 22, 29, 0.96);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
-        border-top: 1px solid var(--border);
-        align-items: stretch;
-        justify-content: space-around;
-        gap: 2px;
+        width: auto;
+        max-width: 420px;
+        margin: 0 auto;
+        height: 64px;
+        padding: 6px;
+        border-radius: 999px;
+        background: rgba(16, 17, 22, 0.78);
+        backdrop-filter: blur(20px) saturate(140%);
+        -webkit-backdrop-filter: blur(20px) saturate(140%);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        align-items: center;
+        justify-content: space-between;
+        gap: 4px;
     }
 
     .mobile-nav-item {
         position: relative;
-        flex: 1;
-        min-width: 48px;
-        min-height: 48px;
+        flex: 0 0 52px;
+        width: 52px;
+        height: 52px;
         border: none;
-        border-radius: var(--radius-sm);
+        border-radius: 50%;
         background: transparent;
-        color: var(--text-secondary);
-        font-family: inherit;
-        font-size: 0.7rem;
-        font-weight: 600;
-        display: flex;
-        flex-direction: column;
+        color: rgba(244, 243, 238, 0.62);
+        display: inline-flex;
         align-items: center;
         justify-content: center;
-        gap: 4px;
-        padding: 4px 2px;
+        padding: 0;
         cursor: pointer;
         -webkit-tap-highlight-color: transparent;
-        transition: color 0.14s ease, background-color 0.14s ease, opacity 0.12s ease;
+        transition: color 0.18s ease, background-color 0.18s ease, transform 0.14s ease;
     }
 
-    .mobile-nav-item i {
-        font-size: 1.08rem;
-        line-height: 1;
-    }
-
-    .mobile-nav-item span {
-        line-height: 1.1;
-        white-space: nowrap;
+    .mobile-nav-item svg {
+        width: 23px;
+        height: 23px;
+        display: block;
     }
 
     .mobile-nav-item:active {
-        opacity: 0.78;
-        background: rgba(255, 255, 255, 0.05);
+        transform: scale(0.94);
+        background: rgba(255, 255, 255, 0.08);
     }
 
     .mobile-nav-item.active {
-        color: var(--accent-text);
-    }
-
-    .mobile-nav-item.active::before {
-        content: '';
-        position: absolute;
-        top: 0;
-        width: 28px;
-        height: 3px;
-        border-radius: 0 0 3px 3px;
-        background: var(--accent-primary);
+        background: rgba(229, 57, 53, 0.24);
+        color: #FF6B57;
     }
 
     .mobile-nav-icon-wrap {
@@ -2364,17 +2351,18 @@ html.is-native-app .notice-bar {
     .mobile-nav-badge {
         position: absolute;
         top: -6px;
-        right: -12px;
+        right: -9px;
         min-width: 17px;
         height: 17px;
         padding: 0 4px;
         border-radius: 999px;
         background: var(--accent-primary);
         color: #FFFFFF;
-        font-size: 0.65rem;
+        font-size: 0.62rem;
         font-weight: 700;
         line-height: 17px;
         text-align: center;
+        border: 1.5px solid rgba(16, 17, 22, 0.9);
     }
 
     .mobile-nav-badge.is-empty {
@@ -2382,9 +2370,9 @@ html.is-native-app .notice-bar {
     }
 
     .pwa-install-banner {
-        left: 0.75rem;
-        right: 0.75rem;
-        bottom: calc(62px + env(safe-area-inset-bottom, 0px) + 0.65rem);
+        left: 0.85rem;
+        right: 0.85rem;
+        bottom: calc(90px + env(safe-area-inset-bottom, 0px));
         width: auto;
     }
 

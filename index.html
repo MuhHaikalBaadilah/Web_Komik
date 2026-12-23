@@ -27,7 +27,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 
-    <link rel="stylesheet" href="style.css?v=20261223-06">
+    <link rel="stylesheet" href="style.css?v=20261223-07">
     <script>try{var gc=localStorage.getItem('komikunow_grid_cols');if(gc==='2'||gc==='3'||gc==='4')document.documentElement.setAttribute('data-grid-cols',gc);}catch(e){}</script>
 
     <!-- Font & ikon dimuat NON-blocking (media=print -> all saat selesai), font-display=swap -->
@@ -814,30 +814,40 @@
         </div>
     </div>
 
-    <!-- Mobile Bottom Navigation Bar (tampil hanya di layar mobile <= 768px) -->
+    <!-- Mobile Floating Bottom Navigation Dock (tampil hanya di layar mobile <= 768px) -->
     <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navigasi utama mobile">
-        <button type="button" class="mobile-nav-item active" data-section="homeSection" onclick="showHome()" aria-current="page">
-            <i class="fas fa-house" aria-hidden="true"></i>
-            <span>Home</span>
+        <button type="button" class="mobile-nav-item active" data-section="homeSection" onclick="showHome()" aria-current="page" aria-label="Home" title="Home">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5Z"/>
+            </svg>
         </button>
-        <button type="button" class="mobile-nav-item" data-section="latestSection" onclick="showLatest()">
-            <i class="fas fa-clock" aria-hidden="true"></i>
-            <span>Terbaru</span>
+        <button type="button" class="mobile-nav-item" data-section="latestSection" onclick="showLatest()" aria-label="Terbaru" title="Terbaru">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/>
+                <path d="M8 2.5v4M16 2.5v4M3 9.5h18"/>
+                <path d="M8 14h2M14 14h2M8 17.5h2M14 17.5h2"/>
+            </svg>
         </button>
-        <button type="button" class="mobile-nav-item" data-section="popularSection" onclick="showPopular()">
-            <i class="fas fa-fire" aria-hidden="true"></i>
-            <span>Populer</span>
+        <button type="button" class="mobile-nav-item" data-section="popularSection" onclick="showPopular()" aria-label="Populer" title="Populer">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2.8c.8 2.9 3.6 4.7 4.8 7.5 1.1 2.6.8 6-1.3 8.1A6.5 6.5 0 0 1 6.3 14c0-2.1 1-3.8 2.2-5.1.1 1.6.9 2.6 2 2.8-.6-2.8.1-6.1 1.5-8.9Z"/>
+            </svg>
         </button>
-        <button type="button" class="mobile-nav-item" data-section="filterSection" onclick="showFilter()">
-            <i class="fas fa-compass" aria-hidden="true"></i>
-            <span>Genre</span>
+        <button type="button" class="mobile-nav-item" data-section="filterSection" onclick="showFilter()" aria-label="Genre" title="Genre">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"/>
+                <polygon points="10.2 10.2 15.8 8.2 13.8 13.8 8.2 15.8 10.2 10.2"/>
+            </svg>
         </button>
-        <button type="button" class="mobile-nav-item" data-section="bookmarksSection" onclick="showBookmarks()">
+        <button type="button" class="mobile-nav-item" data-section="bookmarksSection" onclick="showBookmarks()" aria-label="Bookmark & Riwayat" title="Bookmark & Riwayat">
             <span class="mobile-nav-icon-wrap">
-                <i class="fas fa-bookmark" aria-hidden="true"></i>
-                <span class="mobile-nav-badge" id="mobileBookmarkCount">0</span>
+                <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M7 4.5h10M5.2 8h13.6"/>
+                    <rect x="3.5" y="11" width="17" height="9.5" rx="2.5"/>
+                    <path d="M8.5 15.5h3"/>
+                </svg>
+                <span class="mobile-nav-badge is-empty" id="mobileBookmarkCount">0</span>
             </span>
-            <span>Simpan</span>
         </button>
     </nav>
 
@@ -899,6 +909,6 @@
     <script src="shinigami.js?v=20261215-01" defer></script>
     <script src="voratoon.js?v=20261215-01" defer></script>
     <script src="doujindesu.js?v=20261215-01" defer></script>
-    <script src="app.js?v=20261223-05" defer></script>
+    <script src="app.js?v=20261223-07" defer></script>
 </body>
 </html>
