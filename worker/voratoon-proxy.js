@@ -14,6 +14,9 @@ function hostAllowed(hostname) {
 }
 const ALLOWED_ORIGINS = [
   'https://muhhaikalbaadilah.github.io',
+  'https://localhost',
+  'http://localhost',
+  'capacitor://localhost',
   'http://localhost:8000',
   'http://127.0.0.1:8000'
 ];
