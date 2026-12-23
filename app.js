@@ -20,6 +20,7 @@ const READING_HISTORY_KEY = 'komikunow_history';
 const state = {
     latestPage: 1,
     latestTotalPages: 1,
+    latestView: 'latest',
     searchResults: [],
     popularResults: [],
     recommendedResults: [],
@@ -343,6 +344,7 @@ function updateLibraryUI() {
 
     if (isHistory) renderHistoryGrid();
     else renderBookmarks();
+    syncActiveNavUI(state.currentSection);
 }
 
 function switchLibraryTab(tab) {
@@ -1054,21 +1056,11 @@ document.addEventListener('DOMContentLoaded', initHero);
 // Navigation
 // =============================================
 
-function showSection(sectionName) {
-    const sections = ['homeSection', 'latestSection', 'searchSection', 'popularSection', 'recommendedSection', 'filterSection', 'bookmarksSection', 'profileSection'];
-    sections.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.style.display = 'none';
-    });
-
-    const target = document.getElementById(sectionName);
-    if (target) target.style.display = 'block';
-
+function syncActiveNavUI(sectionName) {
     document.querySelectorAll('.nav-links a').forEach(link => link.classList.remove('active'));
     const navMap = {
         homeSection: 0,
-        latestSection: 1,
-        popularSection: 2,
+        latestSection: state.latestView === 'popular' ? 2 : 1,
         filterSection: 3,
         bookmarksSection: 4
     };
@@ -1077,12 +1069,35 @@ function showSection(sectionName) {
         document.querySelectorAll('.nav-links a')[idx]?.classList.add('active');
     }
 
+    const activeMobileKey = sectionName === 'homeSection'
+        ? 'home'
+        : sectionName === 'latestSection'
+            ? 'latest'
+            : sectionName === 'filterSection'
+                ? 'filter'
+                : sectionName === 'bookmarksSection'
+                    ? (state.libraryTab === 'history' ? 'history' : 'bookmarks')
+                    : '';
+
     document.querySelectorAll('.mobile-bottom-nav .mobile-nav-item').forEach(btn => {
-        const isActive = btn.dataset.section === sectionName;
+        const isActive = btn.dataset.nav === activeMobileKey;
         btn.classList.toggle('active', isActive);
         if (isActive) btn.setAttribute('aria-current', 'page');
         else btn.removeAttribute('aria-current');
     });
+}
+
+function showSection(sectionName) {
+    const sections = ['homeSection', 'latestSection', 'searchSection', 'recommendedSection', 'filterSection', 'bookmarksSection', 'profileSection'];
+    sections.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+    });
+
+    const target = document.getElementById(sectionName);
+    if (target) target.style.display = 'block';
+
+    syncActiveNavUI(sectionName);
 
     state.currentSection = sectionName;
 
@@ -1100,14 +1115,42 @@ function showHome() {
     startHeroAutoPlay();
 }
 
-function showLatest() {
+function updateLatestViewUI() {
+    const isPopular = state.latestView === 'popular';
+    const heading = document.getElementById('latestSectionHeading');
+    const tabLatest = document.getElementById('tabLatestUpdates');
+    const tabPopular = document.getElementById('tabLatestPopular');
+    const latestPanel = document.getElementById('latestUpdatesPanel');
+    const popularPanel = document.getElementById('latestPopularPanel');
+    const pageControls = document.getElementById('latestPageControls');
+
+    if (heading) {
+        heading.innerHTML = isPopular
+            ? '<i class="fas fa-chart-line" aria-hidden="true"></i> Komik Populer'
+            : '<i class="fas fa-fire" aria-hidden="true"></i> Update Terbaru';
+    }
+    if (tabLatest) tabLatest.setAttribute('aria-selected', isPopular ? 'false' : 'true');
+    if (tabPopular) tabPopular.setAttribute('aria-selected', isPopular ? 'true' : 'false');
+    if (latestPanel) latestPanel.hidden = isPopular;
+    if (popularPanel) popularPanel.hidden = !isPopular;
+    if (pageControls) pageControls.hidden = isPopular;
+    syncActiveNavUI(state.currentSection);
+}
+
+function switchLatestView(view) {
+    state.latestView = view === 'popular' ? 'popular' : 'latest';
     showSection('latestSection');
-    loadLatestGrid();
+    updateLatestViewUI();
+    if (state.latestView === 'popular') loadPopularGrid();
+    else loadLatestGrid();
+}
+
+function showLatest(view) {
+    switchLatestView(view === 'popular' ? 'popular' : 'latest');
 }
 
 function showPopular() {
-    showSection('popularSection');
-    loadPopularGrid();
+    switchLatestView('popular');
 }
 
 function showRecommended() {
@@ -2227,7 +2270,7 @@ function initPWA() {
         const canRegister = window.location.protocol === 'https:' || host === 'localhost' || host === '127.0.0.1';
         if (canRegister) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js?v=20261223-07').catch((err) => {
+                navigator.serviceWorker.register('./sw.js?v=20261223-08').catch((err) => {
                     console.warn('[PWA] Gagal daftar service worker:', err);
                 });
             });
