@@ -2227,7 +2227,7 @@ function initPWA() {
         const canRegister = window.location.protocol === 'https:' || host === 'localhost' || host === '127.0.0.1';
         if (canRegister) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js?v=20261223-04').catch((err) => {
+                navigator.serviceWorker.register('./sw.js?v=20261223-05').catch((err) => {
                     console.warn('[PWA] Gagal daftar service worker:', err);
                 });
             });
@@ -2269,11 +2269,24 @@ function getGridCols() {
     return '2';
 }
 
+const GRID_COLS_ORDER = ['2', '3', '4'];
+
 function syncGridSwitchers(cols) {
-    document.querySelectorAll('[data-grid-cols-btn]').forEach(btn => {
-        const active = btn.dataset.gridColsBtn === cols;
-        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    const idx = GRID_COLS_ORDER.indexOf(cols);
+    const next = GRID_COLS_ORDER[(idx + 1) % GRID_COLS_ORDER.length];
+    const label = `Susunan ${cols}x${cols}. Ketuk untuk ubah ke ${next}x${next}`;
+    document.querySelectorAll('[data-grid-cycle]').forEach(btn => {
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('title', `Grid ${cols}x${cols} (klik untuk ${next}x${next})`);
+        btn.dataset.gridCurrent = cols;
     });
+}
+
+function cycleGridCols() {
+    const cur = getGridCols();
+    const idx = GRID_COLS_ORDER.indexOf(cur);
+    const next = GRID_COLS_ORDER[(idx + 1) % GRID_COLS_ORDER.length];
+    setGridCols(next);
 }
 
 function setGridCols(cols) {
