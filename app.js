@@ -2270,7 +2270,7 @@ function initPWA() {
         const canRegister = window.location.protocol === 'https:' || host === 'localhost' || host === '127.0.0.1';
         if (canRegister) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js?v=20261223-08').catch((err) => {
+                navigator.serviceWorker.register('./sw.js?v=20261223-09').catch((err) => {
                     console.warn('[PWA] Gagal daftar service worker:', err);
                 });
             });
