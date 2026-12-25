@@ -69,12 +69,20 @@
     // Contoh: 'https://nama-worker.akun.workers.dev/?url='. Kosong = Voratoon nonaktif.
     var VORATOON_PROXY = 'https://komikunow-proxy.haikalcoy137.workers.dev/?url=';
 
+    // URL server autentikasi Better Auth (folder auth-server/).
+    // Saat lokal otomatis memakai http://localhost:3100.
+    // Isi PRODUCTION_AUTH_BASE setelah auth-server di-deploy online (mis. Railway/Render/VPS).
+    var PRODUCTION_AUTH_BASE = '';
+    var authOverride = params.get('auth');
+    var authBase = ((authOverride || (isLocal ? 'http://localhost:3100' : PRODUCTION_AUTH_BASE)) + '').replace(/\/+$/, '');
+
     // Google OAuth 2.0 Client ID untuk Login Google sekali klik (Google Identity Services).
     // Buat di Google Cloud Console -> Credentials -> OAuth Client ID (Web application),
     // lalu masukkan origin: http://localhost:8000 dan https://muhhaikalbaadilah.github.io
     var GOOGLE_CLIENT_ID = '687938490743-5941pkqfu31t71eb209tns383pvspllg.apps.googleusercontent.com';
 
     window.KOMIKUNOW_CONFIG = {
+        AUTH_API_BASE: authBase,
         VORATOON_PROXY: VORATOON_PROXY,
         GOOGLE_CLIENT_ID: GOOGLE_CLIENT_ID,
         ADMIN_PICKS: ADMIN_PICKS,

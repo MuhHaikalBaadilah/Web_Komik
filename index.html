@@ -27,7 +27,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 
-    <link rel="stylesheet" href="style.css?v=20261225-01">
+    <link rel="stylesheet" href="style.css?v=20261225-02">
     <script>try{var gc=localStorage.getItem('komikunow_grid_cols');if(gc==='2'||gc==='3'||gc==='4')document.documentElement.setAttribute('data-grid-cols',gc);}catch(e){}</script>
 
     <!-- Font & ikon dimuat NON-blocking (media=print -> all saat selesai), font-display=swap -->
@@ -554,17 +554,64 @@
         </div>
     </div>
 
-    <!-- Google Auth Info Modal -->
-    <div class="modal-overlay" id="authModal" style="display: none;">
+    <!-- Better Auth Modal (Email/Password + Google) -->
+    <div class="modal-overlay" id="authModal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
         <div class="modal-content auth-modal">
-            <button class="modal-close" onclick="closeModal('authModal')" aria-label="Tutup"><i class="fas fa-times"></i></button>
+            <button type="button" class="modal-close" onclick="closeModal('authModal')" aria-label="Tutup"><i class="fas fa-times" aria-hidden="true"></i></button>
             <div class="auth-modal-body">
-                <h2><i class="fab fa-google" aria-hidden="true"></i> Masuk dengan Google</h2>
-                <p id="authModalDesc">Pilih akun Google Anda untuk masuk dalam sekali klik tanpa memasukkan email dan sandi secara manual.</p>
+                <h2 id="authModalTitle"><i class="fas fa-shield-halved" aria-hidden="true"></i> Akun KomikuNow</h2>
+                <p id="authModalDesc">Masuk atau daftar untuk menyimpan bookmark, riwayat baca, dan profil Anda.</p>
+
+                <div class="auth-tabs" role="tablist" aria-label="Pilih masuk atau daftar">
+                    <button type="button" class="auth-tab" role="tab" id="authTabSignIn" aria-selected="true" aria-controls="betterSignInForm" onclick="switchAuthTab('signin')">Masuk</button>
+                    <button type="button" class="auth-tab" role="tab" id="authTabSignUp" aria-selected="false" aria-controls="betterSignUpForm" onclick="switchAuthTab('signup')">Daftar</button>
+                </div>
+
+                <form id="betterSignInForm" class="auth-form" onsubmit="handleBetterSignIn(event)" novalidate>
+                    <div class="auth-field">
+                        <label for="authSignInEmail">Email</label>
+                        <input type="email" id="authSignInEmail" name="email" placeholder="nama@email.com" autocomplete="email" required>
+                    </div>
+                    <div class="auth-field">
+                        <label for="authSignInPassword">Kata Sandi</label>
+                        <div class="auth-pass-wrap">
+                            <input type="password" id="authSignInPassword" name="password" placeholder="Masukkan kata sandi" autocomplete="current-password" minlength="6" required>
+                            <button type="button" class="auth-pass-toggle" onclick="togglePasswordVisibility('authSignInPassword', this)" aria-label="Tampilkan kata sandi">
+                                <i class="far fa-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="auth-error" id="authSignInError" role="alert" hidden></div>
+                    <button type="submit" class="auth-submit-btn" id="authSignInSubmit">Masuk</button>
+                </form>
+
+                <form id="betterSignUpForm" class="auth-form" onsubmit="handleBetterSignUp(event)" novalidate hidden>
+                    <div class="auth-field">
+                        <label for="authSignUpName">Nama Lengkap</label>
+                        <input type="text" id="authSignUpName" name="name" placeholder="Nama panggilan atau lengkap" autocomplete="name" required>
+                    </div>
+                    <div class="auth-field">
+                        <label for="authSignUpEmail">Email</label>
+                        <input type="email" id="authSignUpEmail" name="email" placeholder="nama@email.com" autocomplete="email" required>
+                    </div>
+                    <div class="auth-field">
+                        <label for="authSignUpPassword">Kata Sandi</label>
+                        <div class="auth-pass-wrap">
+                            <input type="password" id="authSignUpPassword" name="password" placeholder="Minimal 6 karakter" autocomplete="new-password" minlength="6" required>
+                            <button type="button" class="auth-pass-toggle" onclick="togglePasswordVisibility('authSignUpPassword', this)" aria-label="Tampilkan kata sandi">
+                                <i class="far fa-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="auth-error" id="authSignUpError" role="alert" hidden></div>
+                    <button type="submit" class="auth-submit-btn" id="authSignUpSubmit">Buat Akun</button>
+                </form>
+
+                <div class="auth-divider" id="authGsiDivider"><span>atau</span></div>
                 <div id="authModalGsiBtn" class="auth-modal-gsi"></div>
                 <div id="authModalSetupNote" class="auth-setup-note" hidden>
-                    <p><strong>Client ID Google belum diisi.</strong></p>
-                    <p>Isi <code>GOOGLE_CLIENT_ID</code> di <code>config.js</code> dengan OAuth Client ID dari Google Cloud Console (tambahkan origin <code>http://localhost:8000</code> dan <code>https://muhhaikalbaadilah.github.io</code>) agar tombol login Google sekali klik aktif.</p>
+                    <p><strong>Server Better Auth belum diatur.</strong></p>
+                    <p>Jalankan <code>auth-server</code> di lokal (<code>npm start</code>) atau isi <code>PRODUCTION_AUTH_BASE</code> di <code>config.js</code>.</p>
                 </div>
             </div>
         </div>
@@ -883,10 +930,10 @@
     <div class="error-toast" id="errorToast"></div>
 
     <!-- Runtime config (URL API) - harus dimuat sebelum app.js -->
-    <script src="config.js?v=20261225-01" defer></script>
+    <script src="config.js?v=20261225-02" defer></script>
     <!-- Client Shinigami langsung dari browser (api.shngm.io, CORS *) -->
     <script src="shinigami.js?v=20261215-01" defer></script>
     <script src="voratoon.js?v=20261215-01" defer></script>
-    <script src="app.js?v=20261225-01" defer></script>
+    <script src="app.js?v=20261225-02" defer></script>
 </body>
 </html>

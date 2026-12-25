@@ -2232,7 +2232,7 @@ function initPWA() {
         const canRegister = window.location.protocol === 'https:' || host === 'localhost' || host === '127.0.0.1';
         if (canRegister) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js?v=20261225-01').catch((err) => {
+                navigator.serviceWorker.register('./sw.js?v=20261225-02').catch((err) => {
                     console.warn('[PWA] Gagal daftar service worker:', err);
                 });
             });
@@ -3073,13 +3073,197 @@ function handleGoogleCredential(response) {
     }
 }
 
+const AUTH_TOKEN_KEY = 'komikunow_better_auth_token';
+
+function getAuthApiBase() {
+    const cfg = window.KOMIKUNOW_CONFIG || {};
+    return String(cfg.AUTH_API_BASE || '').trim().replace(/\/+$/, '');
+}
+
+function getAuthToken() {
+    try { return localStorage.getItem(AUTH_TOKEN_KEY) || ''; } catch (e) { return ''; }
+}
+
+function setAuthToken(token) {
+    try {
+        if (token) localStorage.setItem(AUTH_TOKEN_KEY, token);
+        else localStorage.removeItem(AUTH_TOKEN_KEY);
+    } catch (e) { /* ignore */ }
+}
+
+async function betterAuthFetch(path, opts = {}) {
+    const base = getAuthApiBase();
+    if (!base) throw new Error('Server Better Auth belum dikonfigurasi.');
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+    const token = getAuthToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const res = await fetch(`${base}/api/auth${path}`, {
+        method: opts.method || 'GET',
+        headers,
+        body: opts.body ? JSON.stringify(opts.body) : undefined,
+        credentials: 'include',
+    });
+
+    const newToken = res.headers.get('set-auth-token');
+    if (newToken) setAuthToken(newToken);
+
+    let data = null;
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!res.ok) {
+        const msg = (data && (data.message || data.error)) || `Permintaan gagal (HTTP ${res.status}).`;
+        throw new Error(msg);
+    }
+    if (data && data.token) setAuthToken(data.token);
+    return data;
+}
+
+function normalizeBetterAuthUser(u) {
+    if (!u || !u.email) return null;
+    return {
+        sub: 'ba_' + (u.id || u.email),
+        name: u.name || u.email.split('@')[0],
+        given_name: (u.name || u.email.split('@')[0]).split(' ')[0],
+        email: u.email,
+        picture: u.image || '',
+        provider: 'better-auth',
+    };
+}
+
+function switchAuthTab(tab) {
+    const isSignUp = tab === 'signup';
+    const tabIn = document.getElementById('authTabSignIn');
+    const tabUp = document.getElementById('authTabSignUp');
+    const formIn = document.getElementById('betterSignInForm');
+    const formUp = document.getElementById('betterSignUpForm');
+    const errIn = document.getElementById('authSignInError');
+    const errUp = document.getElementById('authSignUpError');
+
+    if (tabIn) tabIn.setAttribute('aria-selected', isSignUp ? 'false' : 'true');
+    if (tabUp) tabUp.setAttribute('aria-selected', isSignUp ? 'true' : 'false');
+    if (formIn) formIn.hidden = isSignUp;
+    if (formUp) formUp.hidden = !isSignUp;
+    if (errIn) errIn.hidden = true;
+    if (errUp) errUp.hidden = true;
+}
+
+function togglePasswordVisibility(inputId, btn) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const willShow = input.type === 'password';
+    input.type = willShow ? 'text' : 'password';
+    const icon = btn && btn.querySelector('i');
+    if (icon) icon.className = willShow ? 'far fa-eye-slash' : 'far fa-eye';
+    if (btn) btn.setAttribute('aria-label', willShow ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+}
+
+function showAuthError(elId, msg) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.textContent = msg;
+    el.hidden = !msg;
+}
+
+async function handleBetterSignIn(event) {
+    event.preventDefault();
+    const email = (document.getElementById('authSignInEmail')?.value || '').trim();
+    const password = document.getElementById('authSignInPassword')?.value || '';
+    const btn = document.getElementById('authSignInSubmit');
+    showAuthError('authSignInError', '');
+
+    if (!email || !password) {
+        showAuthError('authSignInError', 'Isi email dan kata sandi terlebih dahulu.');
+        return;
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = 'Memproses...'; }
+    try {
+        const res = await betterAuthFetch('/sign-in/email', {
+            method: 'POST',
+            body: { email, password },
+        });
+        const user = normalizeBetterAuthUser(res && res.user);
+        if (!user) throw new Error('Respons sesi tidak valid.');
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+        const profile = getUserProfile(user);
+        saveUserProfile(user, { joinedAt: profile.joinedAt });
+        updateAuthUI();
+        closeModal('authModal');
+        showToast(`Selamat datang kembali, ${profile.displayName}!`);
+        if (!profile.onboarded) openOnboarding('profile');
+    } catch (err) {
+        showAuthError('authSignInError', err.message || 'Email atau kata sandi salah.');
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Masuk'; }
+    }
+}
+
+async function handleBetterSignUp(event) {
+    event.preventDefault();
+    const name = (document.getElementById('authSignUpName')?.value || '').trim();
+    const email = (document.getElementById('authSignUpEmail')?.value || '').trim();
+    const password = document.getElementById('authSignUpPassword')?.value || '';
+    const btn = document.getElementById('authSignUpSubmit');
+    showAuthError('authSignUpError', '');
+
+    if (!name || !email || password.length < 6) {
+        showAuthError('authSignUpError', 'Lengkapi nama, email, dan kata sandi minimal 6 karakter.');
+        return;
+    }
+
+    if (btn) { btn.disabled = true; btn.textContent = 'Mendaftarkan...'; }
+    try {
+        const res = await betterAuthFetch('/sign-up/email', {
+            method: 'POST',
+            body: { name, email, password },
+        });
+        const user = normalizeBetterAuthUser(res && res.user);
+        if (!user) throw new Error('Akun dibuat, silakan masuk.');
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+        const profile = getUserProfile(user);
+        saveUserProfile(user, { joinedAt: profile.joinedAt });
+        updateAuthUI();
+        closeModal('authModal');
+        showToast(`Akun berhasil dibuat! Selamat datang, ${profile.displayName}.`);
+        openOnboarding('profile');
+    } catch (err) {
+        showAuthError('authSignUpError', err.message || 'Gagal membuat akun. Coba email lain.');
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Buat Akun'; }
+    }
+}
+
+async function syncBetterAuthSession() {
+    if (!getAuthApiBase()) return;
+    const saved = getSavedUser();
+    if (!getAuthToken() && !(saved && saved.provider === 'better-auth')) return;
+    try {
+        const res = await betterAuthFetch('/get-session');
+        const user = normalizeBetterAuthUser(res && res.user);
+        if (user) {
+            localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(user));
+            updateAuthUI();
+        } else if (saved && saved.provider === 'better-auth') {
+            setAuthToken('');
+            localStorage.removeItem(AUTH_STORAGE_KEY);
+            updateAuthUI();
+        }
+    } catch (e) {
+        // Server auth tidak sedang aktif: biarkan sesi lokal tetap terbaca.
+    }
+}
+
 function openAuthModal() {
+    switchAuthTab('signin');
+    const authBase = getAuthApiBase();
     const clientId = getGoogleClientId();
     const setupNote = document.getElementById('authModalSetupNote');
     const gsiBox = document.getElementById('authModalGsiBtn');
+    const divider = document.getElementById('authGsiDivider');
     const gsiReady = !!(window.google && google.accounts && google.accounts.id);
 
-    if (setupNote) setupNote.hidden = !!clientId;
+    if (setupNote) setupNote.hidden = !!authBase;
+    if (divider) divider.hidden = !(clientId && gsiReady);
     if (gsiBox) {
         gsiBox.textContent = '';
         if (clientId && gsiReady) {
@@ -3090,7 +3274,6 @@ function openAuthModal() {
                 shape: 'rectangular',
                 logo_alignment: 'left'
             });
-            google.accounts.id.prompt();
         }
     }
     showModal('authModal');
@@ -3512,6 +3695,11 @@ function finishOnboarding() {
 }
 
 function logoutGoogle() {
+    const saved = getSavedUser();
+    if (saved && saved.provider === 'better-auth' && getAuthApiBase()) {
+        betterAuthFetch('/sign-out', { method: 'POST' }).catch(() => {});
+    }
+    setAuthToken('');
     try {
         if (window.google && google.accounts && google.accounts.id) {
             google.accounts.id.disableAutoSelect();
@@ -3525,6 +3713,7 @@ function logoutGoogle() {
 
 function initGoogleAuth(attempt = 0) {
     updateAuthUI();
+    if (attempt === 0) syncBetterAuthSession();
     const clientId = getGoogleClientId();
     if (!clientId) return;
 
