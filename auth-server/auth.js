@@ -2,17 +2,30 @@ import 'dotenv/config';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DatabaseSync } from 'node:sqlite';
+import { Pool } from 'pg';
 import { betterAuth } from 'better-auth';
 import { getMigrations } from 'better-auth/db/migration';
 import { bearer } from 'better-auth/plugins';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dataDir = path.join(__dirname, 'data');
-fs.mkdirSync(dataDir, { recursive: true });
+const isVercel = process.env.VERCEL === '1' || Boolean(process.env.VERCEL_ENV);
 
-const dbPath = process.env.AUTH_DB_PATH || path.join(dataDir, 'komikunow-auth.sqlite');
-const db = new DatabaseSync(dbPath);
+async function createDatabase() {
+  const dbUrl = (process.env.DATABASE_URL || '').trim();
+  if (dbUrl) {
+    return new Pool({
+      connectionString: dbUrl,
+      ssl: dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1') ? false : { rejectUnauthorized: false },
+    });
+  }
+  const { DatabaseSync } = await import('node:sqlite');
+  const dataDir = isVercel ? '/tmp' : path.join(__dirname, 'data');
+  fs.mkdirSync(dataDir, { recursive: true });
+  const dbPath = process.env.AUTH_DB_PATH || path.join(dataDir, 'komikunow-auth.sqlite');
+  return new DatabaseSync(dbPath);
+}
+
+const database = await createDatabase();
 
 const trustedOrigins = (process.env.TRUSTED_ORIGINS || [
   'http://localhost:8000',
@@ -27,12 +40,13 @@ const trustedOrigins = (process.env.TRUSTED_ORIGINS || [
   .filter(Boolean);
 
 const hasGoogle = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+const isProd = process.env.NODE_ENV === 'production' || isVercel;
 
 export const auth = betterAuth({
   appName: 'KomikuNow',
-  baseURL: process.env.BETTER_AUTH_URL || 'http://localhost:3100',
+  baseURL: process.env.BETTER_AUTH_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3100'),
   secret: process.env.BETTER_AUTH_SECRET || 'komikunow-dev-secret-change-in-production-32chars',
-  database: db,
+  database,
   trustedOrigins,
   emailAndPassword: {
     enabled: true,
@@ -57,21 +71,30 @@ export const auth = betterAuth({
   },
   advanced: {
     defaultCookieAttributes: {
-      sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
-      secure: process.env.NODE_ENV === 'production',
+      sameSite: isProd ? 'none' : 'lax',
+      secure: isProd,
     },
   },
 });
 
-export async function initAuthDatabase() {
-  const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
-  if (toBeCreated.length > 0 || toBeAdded.length > 0) {
-    await runMigrations();
-    console.log('[BetterAuth] Migrasi database selesai:', {
-      created: toBeCreated.map((t) => t.table),
-      added: toBeAdded.map((t) => t.table),
+let migrationPromise = null;
+export function initAuthDatabase() {
+  if (!migrationPromise) {
+    migrationPromise = (async () => {
+      const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
+      if (toBeCreated.length > 0 || toBeAdded.length > 0) {
+        await runMigrations();
+        console.log('[BetterAuth] Migrasi database selesai:', {
+          created: toBeCreated.map((t) => t.table),
+          added: toBeAdded.map((t) => t.table),
+        });
+      }
+    })().catch((err) => {
+      migrationPromise = null;
+      throw err;
     });
   }
+  return migrationPromise;
 }
 
-export { trustedOrigins, dbPath };
+export { trustedOrigins, isVercel };
