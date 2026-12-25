@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>KomikuNow - Baca Manga, Manhwa, Manhua Gratis</title>
+    <meta name="description" content="Baca ribuan judul manga, manhwa, dan manhua terbaru secara gratis. Update setiap hari!">
+    <meta name="theme-color" content="#0B0C10">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="KomikuNow">
+    <link rel="manifest" href="manifest.webmanifest?v=20261221-01">
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+
+    <!-- Sambungkan lebih awal ke host eksternal (hemat ~100-300 ms per host) -->
+    <link rel="preconnect" href="https://api.shinigami.io" crossorigin>
+    <link rel="preconnect" href="https://wsrv.nl" crossorigin>
+    <!-- Mulai ambil data beranda sejak HTML di-parse (tanpa menunggu script). URL harus
+         sama persis dengan Shinigami.latest(1) di shinigami.js agar dipakai ulang. -->
+    <link rel="preload" as="fetch" href="https://api.shinigami.io/v1/manga/list?offset=0&limit=24&sort=latest&sort_order=desc" crossorigin>
+    <!-- Data slide hero (8 judul rekomendasi) = Shinigami.hero() di shinigami.js -->
+    <link rel="preload" as="fetch" href="https://api.shinigami.io/v1/manga/list?offset=0&limit=8&is_recommended=true" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+
+    <link rel="stylesheet" href="style.css?v=20261226-02">
+    <script>try{var gc=localStorage.getItem('komikunow_grid_cols');if(gc==='2'||gc==='3'||gc==='4')document.documentElement.setAttribute('data-grid-cols',gc);}catch(e){}</script>
+
+    <!-- Font & ikon dimuat NON-blocking (media=print -> all saat selesai), font-display=swap -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all'">
+    <noscript>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Noto+Sans:wght@400;500;600;700&display=swap">
+        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    </noscript>
+    <!-- Google Identity Services (login sekali klik) -->
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+    <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
+        <defs>
+            <symbol id="icon-grid-2" viewBox="0 0 20 20">
+                <rect x="2" y="2" width="7" height="7" rx="1.6"/>
+                <rect x="11" y="2" width="7" height="7" rx="1.6"/>
+                <rect x="2" y="11" width="7" height="7" rx="1.6"/>
+                <rect x="11" y="11" width="7" height="7" rx="1.6"/>
+            </symbol>
+            <symbol id="icon-grid-3" viewBox="0 0 20 20">
+                <rect x="2" y="2" width="4.4" height="4.4" rx="1"/>
+                <rect x="7.8" y="2" width="4.4" height="4.4" rx="1"/>
+                <rect x="13.6" y="2" width="4.4" height="4.4" rx="1"/>
+                <rect x="2" y="7.8" width="4.4" height="4.4" rx="1"/>
+                <rect x="7.8" y="7.8" width="4.4" height="4.4" rx="1"/>
+                <rect x="13.6" y="7.8" width="4.4" height="4.4" rx="1"/>
+                <rect x="2" y="13.6" width="4.4" height="4.4" rx="1"/>
+                <rect x="7.8" y="13.6" width="4.4" height="4.4" rx="1"/>
+                <rect x="13.6" y="13.6" width="4.4" height="4.4" rx="1"/>
+            </symbol>
+            <symbol id="icon-grid-4" viewBox="0 0 20 20">
+                <rect x="2" y="2" width="3" height="3" rx="0.7"/>
+                <rect x="6.33" y="2" width="3" height="3" rx="0.7"/>
+                <rect x="10.67" y="2" width="3" height="3" rx="0.7"/>
+                <rect x="15" y="2" width="3" height="3" rx="0.7"/>
+                <rect x="2" y="6.33" width="3" height="3" rx="0.7"/>
+                <rect x="6.33" y="6.33" width="3" height="3" rx="0.7"/>
+                <rect x="10.67" y="6.33" width="3" height="3" rx="0.7"/>
+                <rect x="15" y="6.33" width="3" height="3" rx="0.7"/>
+                <rect x="2" y="10.67" width="3" height="3" rx="0.7"/>
+                <rect x="6.33" y="10.67" width="3" height="3" rx="0.7"/>
+                <rect x="10.67" y="10.67" width="3" height="3" rx="0.7"/>
+                <rect x="15" y="10.67" width="3" height="3" rx="0.7"/>
+                <rect x="2" y="15" width="3" height="3" rx="0.7"/>
+                <rect x="6.33" y="15" width="3" height="3" rx="0.7"/>
+                <rect x="10.67" y="15" width="3" height="3" rx="0.7"/>
+                <rect x="15" y="15" width="3" height="3" rx="0.7"/>
+            </symbol>
+        </defs>
+    </svg>
+
+    <h1 class="sr-only">KomikuNow - Baca Manga, Manhwa, Manhua Gratis</h1>
+
+    <!-- Bar pengumuman (bisa ditutup; pilihan tersimpan di browser). Ubah teksnya di sini;
+         ganti kunci "komikunow_notice_v1" (di sini dan di app.js) agar muncul lagi bagi semua orang. -->
+    <div class="notice-bar" id="noticeBar" role="region" aria-label="Pengumuman">
+        <p class="notice-text"><strong>Notice</strong>: Baca manga, manhwa, dan manhua gratis, tanpa perlu login.</p>
+        <button type="button" class="notice-close" id="noticeClose" aria-label="Tutup pengumuman"><i class="fas fa-xmark"></i></button>
+    </div>
+    <script>try{if(localStorage.getItem('komikunow_notice_v1'))document.getElementById('noticeBar').hidden=true}catch(e){}</script>
+
+    <!-- Sticky Navbar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="#" class="logo" onclick="showHome()">
+                <i class="fas fa-book-open"></i> Komiku<span>Now</span>
+            </a>
+            <div class="nav-search">
+                <form onsubmit="handleSearch(event)">
+                    <input type="text" id="searchInput" placeholder="Cari judul komik..." autocomplete="off" aria-label="Cari judul komik">
+                    <button type="button" class="search-clear-btn" id="navSearchClear" aria-label="Hapus pencarian" title="Hapus pencarian" hidden><i class="fas fa-xmark" aria-hidden="true"></i></button>
+                    <button type="submit" aria-label="Cari"><i class="fas fa-search"></i></button>
+                </form>
+            </div>
+            <ul class="nav-links">
+                <li><a href="#" onclick="showHome()" class="active">Home</a></li>
+                <li><a href="#" onclick="showLatest()">Terbaru</a></li>
+                <li><a href="#" onclick="showPopular()">Populer</a></li>
+                <li><a href="#" onclick="showFilter()">Genre</a></li>
+                <li><a href="#" onclick="showBookmarks()" id="bookmarkNavLink" title="Bookmark" aria-label="Bookmark">
+                    <i class="fas fa-bookmark"></i> <span id="bookmarkCount">0</span>
+                </a></li>
+            </ul>
+            <div class="nav-auth-item" id="navAuthItem">
+                    <button type="button" class="nav-user-trigger" id="userMenuBtn" onclick="toggleUserMenu()" aria-haspopup="menu" aria-expanded="false" aria-controls="userMenuPopover" aria-label="Menu akun">
+                        <i class="far fa-user" id="navUserIcon" aria-hidden="true"></i>
+                        <span class="avatar-initial" id="navUserInitial" hidden></span>
+                        <img id="navUserAvatar" class="nav-user-avatar" src="" alt="" width="36" height="36" referrerpolicy="no-referrer" hidden>
+                    </button>
+
+                    <div class="user-menu-popover" id="userMenuPopover" role="menu" hidden>
+                        <div id="userMenuGuest">
+                            <div class="user-menu-header">
+                                <strong class="user-menu-title">Kamu belum masuk</strong>
+                                <p class="user-menu-subtitle">Masuk buat simpan bookmark dan lanjut baca di perangkat lain.</p>
+                            </div>
+                            <button type="button" class="user-menu-cta" id="userMenuLoginBtn" onclick="triggerGoogleSignInFromMenu()">
+                                <span class="user-menu-cta-left"><i class="fas fa-right-to-bracket" aria-hidden="true"></i> Masuk</span>
+                                <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                            </button>
+                        </div>
+
+                        <div id="userMenuAuthed" hidden>
+                            <div class="user-menu-profile">
+                                <div class="popover-avatar-box">
+                                    <span class="avatar-initial avatar-initial-md" id="popoverUserInitial" hidden></span>
+                                    <img id="popoverUserAvatar" class="popover-user-avatar" src="" alt="" width="40" height="40" referrerpolicy="no-referrer">
+                                </div>
+                                <div class="popover-user-meta">
+                                    <strong id="popoverUserName">Akun Google</strong>
+                                    <span id="popoverUserHandle">@akun</span>
+                                </div>
+                            </div>
+                            <button type="button" class="user-menu-item" role="menuitem" onclick="closeUserMenu();showProfileSection();">
+                                <i class="far fa-user" aria-hidden="true"></i><span>Profil</span>
+                            </button>
+                            <button type="button" class="user-menu-item user-menu-highlight" role="menuitem" onclick="closeUserMenu();openOnboarding('taste');">
+                                <span class="user-menu-cta-left"><i class="fas fa-sliders" aria-hidden="true"></i><span>Atur Selera Baca</span></span>
+                                <i class="fas fa-arrow-right" aria-hidden="true"></i>
+                            </button>
+                        </div>
+
+                        <div class="user-menu-list">
+                            <button type="button" class="user-menu-item" role="menuitem" onclick="closeUserMenu();showBookmarks();">
+                                <i class="fas fa-bookmark" aria-hidden="true"></i><span>Bookmark Saya</span>
+                            </button>
+                            <button type="button" class="user-menu-item" role="menuitem" onclick="closeUserMenu();showHistorySection();">
+                                <i class="fas fa-clock-rotate-left" aria-hidden="true"></i><span>Riwayat Baca</span>
+                            </button>
+                            <button type="button" class="user-menu-item" role="menuitem" onclick="closeUserMenu();showFilter();">
+                                <i class="fas fa-compass" aria-hidden="true"></i><span>Jelajahi Genre</span>
+                            </button>
+                            <button type="button" class="user-menu-item" role="menuitem" onclick="closeUserMenu();openGuideModal();">
+                                <i class="far fa-circle-question" aria-hidden="true"></i><span>Panduan</span>
+                            </button>
+                            <button type="button" class="user-menu-item user-menu-install" id="installAppMenuItem" role="menuitem" onclick="closeUserMenu();promptInstallApp();" hidden>
+                                <i class="fas fa-mobile-screen-button" aria-hidden="true"></i><span>Install Aplikasi</span>
+                            </button>
+                            <button type="button" class="user-menu-item user-menu-logout" id="popoverLogoutBtn" role="menuitem" onclick="closeUserMenu();logoutGoogle();" hidden>
+                                <i class="fas fa-right-from-bracket" aria-hidden="true"></i><span>Keluar</span>
+                            </button>
+                        </div>
+                    </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="container">
+        <!-- Homepage Section -->
+        <section id="homeSection">
+            <!-- Tab hero + carousel -->
+            <div class="hero-tabs" role="tablist" aria-label="Pilihan komik di carousel">
+                <button type="button" role="tab" class="hero-tab" id="heroTabRec" data-tab="rec" aria-selected="true" aria-controls="heroPanel">Rekomendasi</button>
+                <button type="button" role="tab" class="hero-tab" id="heroTabPick" data-tab="pick" aria-selected="false" aria-controls="heroPanel" tabindex="-1">Pilihan Admin</button>
+            </div>
+            <div id="heroPanel" role="tabpanel" aria-labelledby="heroTabRec">
+                <div class="hero-carousel" id="heroCarousel" role="region" aria-roledescription="carousel" aria-label="Komik pilihan">
+                    <div class="hero-track" id="heroTrack">
+                        <!-- Hero slides rendered by JS -->
+                    </div>
+                    <button type="button" class="hero-arrow hero-prev" onclick="heroSlide(-1)" aria-label="Slide sebelumnya"><i class="fas fa-chevron-left"></i></button>
+                    <button type="button" class="hero-arrow hero-next" onclick="heroSlide(1)" aria-label="Slide berikutnya"><i class="fas fa-chevron-right"></i></button>
+                    <div class="hero-dots" id="heroDots"></div>
+                </div>
+            </div>
+
+            <!-- Update Terbaru -->
+            <div class="section-block section-latest">
+                <div class="section-header">
+                    <div class="section-title-group">
+                        <h2><i class="fas fa-bolt" aria-hidden="true"></i> Update Terbaru</h2>
+                        <p class="section-subtitle">Rilis chapter paling baru dari sumber pilihan</p>
+                    </div>
+                    <a href="#" class="view-all" onclick="showLatest()">Lihat semua</a>
+                </div>
+                <div class="grid-controls-row">
+                    <div class="source-tabs" id="sourceTabs" role="tablist" aria-label="Sumber komik" hidden>
+                        <button type="button" class="source-tab" role="tab" id="srcAll" data-src="all" aria-selected="false">Semua</button>
+                        <button type="button" class="source-tab" role="tab" id="srcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
+                        <button type="button" class="source-tab" role="tab" id="srcVoratoon" data-src="voratoon" aria-selected="false">Voratoon</button>
+                    </div>
+                    <button type="button" class="grid-cycle-btn" data-grid-cycle onclick="cycleGridCols()" aria-label="Susunan 2x2. Ketuk untuk ubah ke 3x3" title="Ubah susunan grid (2x2 / 3x3 / 4x4)">
+                        <svg class="grid-icon grid-icon-2" viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="#icon-grid-2"></use></svg>
+                        <svg class="grid-icon grid-icon-3" viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="#icon-grid-3"></use></svg>
+                        <svg class="grid-icon grid-icon-4" viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="#icon-grid-4"></use></svg>
+                    </button>
+                </div>
+                <div class="manga-grid" id="latestGrid">
+                    <!-- Cards rendered by JS -->
+                </div>
+            </div>
+
+            <!-- Populer Minggu Ini -->
+            <div class="section-block section-popular">
+                <div class="section-header">
+                    <div class="section-title-group">
+                        <h2><i class="fas fa-chart-line" aria-hidden="true"></i> Populer Minggu Ini</h2>
+                        <p class="section-subtitle">Judul yang paling banyak dibaca minggu ini</p>
+                    </div>
+                    <a href="#" class="view-all" onclick="showPopular()">Lihat semua</a>
+                </div>
+                <div class="source-tabs" id="popularSourceTabs" role="tablist" aria-label="Sumber komik populer" hidden>
+                    <button type="button" class="source-tab" role="tab" id="popSrcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
+                    <button type="button" class="source-tab" role="tab" id="popSrcVoratoon" data-src="voratoon" aria-selected="false">Voratoon</button>
+                </div>
+                <div class="manga-grid" id="popularGrid">
+                    <!-- Cards rendered by JS -->
+                </div>
+            </div>
+
+            <!-- Project Baru -->
+            <div class="section-block section-recommended">
+                <div class="section-header">
+                    <div class="section-title-group">
+                        <h2><i class="fas fa-layer-group" aria-hidden="true"></i> Project Baru</h2>
+                        <p class="section-subtitle">Pilihan seri baru dan rekomendasi editor</p>
+                    </div>
+                    <a href="#" class="view-all" onclick="showRecommended()">Lihat semua</a>
+                </div>
+                <div class="manga-grid" id="recommendedGrid">
+                    <!-- Cards rendered by JS -->
+                </div>
+            </div>
+
+            <!-- Genre Pills -->
+            <div class="section-block section-genres">
+                <div class="section-header">
+                    <div class="section-title-group">
+                        <h2><i class="fas fa-tags" aria-hidden="true"></i> Jelajahi Genre</h2>
+                        <p class="section-subtitle">Pilih kategori cerita sesuai selera Anda</p>
+                    </div>
+                    <a href="#" class="view-all" onclick="showFilter()">Filter lanjutan</a>
+                </div>
+                <div class="genre-pills" id="genrePills">
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Action')">Action</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Romance')">Romance</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Comedy')">Comedy</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Fantasy')">Fantasy</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Drama')">Drama</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Adventure')">Adventure</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Horror')">Horror</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Martial Arts')">Martial Arts</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('School Life')">School Life</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Sci-Fi')">Sci-Fi</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Mystery')">Mystery</button>
+                    <button type="button" class="genre-pill" onclick="searchByGenre('Sports')">Sports</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Latest & Popular Section -->
+        <section id="latestSection" style="display: none;">
+            <div class="section-header">
+                <h2 id="latestSectionHeading"><i class="fas fa-fire" aria-hidden="true"></i> Update Terbaru</h2>
+                <div class="header-actions-group">
+                    <button type="button" class="grid-cycle-btn" data-grid-cycle onclick="cycleGridCols()" aria-label="Susunan 2x2. Ketuk untuk ubah ke 3x3" title="Ubah susunan grid (2x2 / 3x3 / 4x4)">
+                        <svg class="grid-icon grid-icon-2" viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="#icon-grid-2"></use></svg>
+                        <svg class="grid-icon grid-icon-3" viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="#icon-grid-3"></use></svg>
+                        <svg class="grid-icon grid-icon-4" viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="#icon-grid-4"></use></svg>
+                    </button>
+                    <div class="page-controls" id="latestPageControls">
+                        <button class="btn-icon" onclick="changeLatestPage(-1)" id="prevPage" title="Sebelumnya" aria-label="Halaman sebelumnya">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <span id="pageInfo" class="page-info">Hal 1</span>
+                        <button class="btn-icon" onclick="changeLatestPage(1)" id="nextPage" title="Berikutnya" aria-label="Halaman berikutnya">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="source-tabs" id="latestViewTabs" role="tablist" aria-label="Pilih Update Terbaru atau Populer">
+                <button type="button" class="source-tab" role="tab" id="tabLatestUpdates" data-view="latest" aria-selected="true" onclick="switchLatestView('latest')">Update Terbaru</button>
+                <button type="button" class="source-tab" role="tab" id="tabLatestPopular" data-view="popular" aria-selected="false" onclick="switchLatestView('popular')">Populer</button>
+            </div>
+            <div id="latestUpdatesPanel" role="tabpanel" aria-labelledby="tabLatestUpdates">
+                <div class="manga-grid" id="latestFullGrid">
+                    <!-- Cards rendered by JS -->
+                </div>
+            </div>
+            <div id="latestPopularPanel" role="tabpanel" aria-labelledby="tabLatestPopular" hidden>
+                <div class="source-tabs" id="popularFullSourceTabs" role="tablist" aria-label="Sumber komik populer" hidden>
+                    <button type="button" class="source-tab" role="tab" id="popFullSrcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
+                    <button type="button" class="source-tab" role="tab" id="popFullSrcVoratoon" data-src="voratoon" aria-selected="false">Voratoon</button>
+                </div>
+                <div class="manga-grid" id="popularFullGrid">
+                    <!-- Cards rendered by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Search Results Section -->
+        <section id="searchSection" style="display: none;">
+            <div class="section-header">
+                <h2><i class="fas fa-search"></i> Hasil Pencarian: <span id="searchQueryLabel"></span></h2>
+            </div>
+            <div class="manga-grid" id="searchGrid">
+                <!-- Cards rendered by JS -->
+            </div>
+        </section>
+
+        <!-- Recommended Section -->
+        <section id="recommendedSection" style="display: none;">
+            <div class="section-header">
+                <h2><i class="fas fa-layer-group" aria-hidden="true"></i> Komik Rekomendasi</h2>
+            </div>
+            <div class="manga-grid" id="recommendedFullGrid">
+                <!-- Cards rendered by JS -->
+            </div>
+        </section>
+
+        <!-- Genre Filter Section (Shinigami Daftar Komik style) -->
+        <section id="filterSection" style="display: none;">
+            <div class="section-header">
+                <h2><i class="fas fa-filter" aria-hidden="true"></i> Daftar Komik</h2>
+                <div class="source-tabs filter-source-inline" id="filterSourceTabs" role="tablist" aria-label="Sumber filter genre" hidden>
+                    <button type="button" class="source-tab" role="tab" id="fltSrcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
+                    <button type="button" class="source-tab" role="tab" id="fltSrcVoratoon" data-src="voratoon" aria-selected="false">Voratoon</button>
+                </div>
+            </div>
+
+            <div class="filter-toolbar">
+                <div class="filter-search-box">
+                    <i class="fas fa-search" aria-hidden="true"></i>
+                    <input type="text" id="filterTitleInput" placeholder="Cari judul manga..." aria-label="Cari judul komik di filter" autocomplete="off">
+                    <button type="button" class="search-clear-btn" id="filterTitleClear" aria-label="Hapus pencarian judul" title="Hapus pencarian" hidden><i class="fas fa-xmark" aria-hidden="true"></i></button>
+                </div>
+                <button type="button" class="filter-toggle-btn is-open" id="filterToggleBtn" aria-expanded="true" aria-controls="filterPanel">
+                    <i class="fas fa-sliders" aria-hidden="true"></i> Filter
+                </button>
+                <div class="filter-sort-wrap">
+                    <i class="fas fa-arrow-up-wide-short" aria-hidden="true"></i>
+                    <select id="filterSort" aria-label="Urutkan hasil">
+                        <option value="latest">Update terbaru</option>
+                        <option value="popular">Terpopuler</option>
+                        <option value="rating">Rating tertinggi</option>
+                    </select>
+                </div>
+                <button type="button" class="grid-cycle-btn" data-grid-cycle onclick="cycleGridCols()" aria-label="Susunan 2x2. Ketuk untuk ubah ke 3x3" title="Ubah susunan grid (2x2 / 3x3 / 4x4)">
+                    <svg class="grid-icon grid-icon-2" viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="#icon-grid-2"></use></svg>
+                    <svg class="grid-icon grid-icon-3" viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="#icon-grid-3"></use></svg>
+                    <svg class="grid-icon grid-icon-4" viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="#icon-grid-4"></use></svg>
+                </button>
+            </div>
+
+            <div class="filter-panel" id="filterPanel">
+                <div class="filter-groups-grid">
+                    <div class="filter-opt-group">
+                        <span class="filter-opt-label">Format</span>
+                        <div class="filter-opt-row" id="filterTypeButtons" role="group" aria-label="Format"></div>
+                    </div>
+                    <div class="filter-opt-group">
+                        <span class="filter-opt-label">Status</span>
+                        <div class="filter-opt-row" id="filterStatusButtons" role="group" aria-label="Status">
+                            <button type="button" class="filter-opt-btn active" data-value="">Semua</button>
+                            <button type="button" class="filter-opt-btn" data-value="ongoing">Ongoing</button>
+                            <button type="button" class="filter-opt-btn" data-value="completed">Tamat</button>
+                        </div>
+                    </div>
+                    <div class="filter-opt-group">
+                        <span class="filter-opt-label">Minimal chapter</span>
+                        <div class="filter-opt-row" id="filterMinChButtons" role="group" aria-label="Minimal chapter">
+                            <button type="button" class="filter-opt-btn active" data-value="0">Semua</button>
+                            <button type="button" class="filter-opt-btn" data-value="10">10</button>
+                            <button type="button" class="filter-opt-btn" data-value="50">50</button>
+                            <button type="button" class="filter-opt-btn" data-value="100">100</button>
+                            <button type="button" class="filter-opt-btn" data-value="200">200</button>
+                        </div>
+                    </div>
+                    <div class="filter-opt-group">
+                        <span class="filter-opt-label">Cocokkan genre</span>
+                        <div class="filter-opt-row" id="filterModeButtons" role="group" aria-label="Cocokkan genre">
+                            <button type="button" class="filter-opt-btn active" data-value="all">Semua genre</button>
+                            <button type="button" class="filter-opt-btn" data-value="any">Salah satu</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="filter-genre-search-row">
+                    <span class="filter-opt-label">Genre</span>
+                    <div class="filter-genre-search-box">
+                        <i class="fas fa-search" aria-hidden="true"></i>
+                        <input type="text" id="filterGenreSearch" placeholder="Cari genre..." aria-label="Cari genre" autocomplete="off">
+                        <button type="button" class="search-clear-btn" id="filterGenreClear" aria-label="Hapus pencarian genre" title="Hapus pencarian" hidden><i class="fas fa-xmark" aria-hidden="true"></i></button>
+                    </div>
+                </div>
+
+                <div class="filter-group">
+                    <div class="filter-chips" id="filterChips" role="group" aria-label="Daftar genre"></div>
+                    <button type="button" class="filter-more" id="filterMore" hidden></button>
+                </div>
+
+                <div class="filter-panel-footer">
+                    <button type="button" class="filter-reset-link" id="filterReset">Hapus semua</button>
+                </div>
+            </div>
+
+            <p class="filter-summary" id="filterSummary" role="status" aria-live="polite"></p>
+            <div class="filter-list-grid" id="filterGrid"></div>
+            <div class="filter-loadmore-wrap">
+                <button type="button" class="btn-secondary" id="filterLoadMore" hidden></button>
+            </div>
+            <p class="filter-note" id="filterNote"></p>
+        </section>
+
+        <!-- Bookmarks & History Section -->
+        <section id="bookmarksSection" style="display: none;">
+            <div class="section-header">
+                <h2 id="libraryHeading"><i class="fas fa-bookmark" aria-hidden="true"></i> Bookmark Saya</h2>
+                <button class="btn-pagination" onclick="clearActiveLibrary()" id="clearBookmarksBtn" style="display: none;">
+                    <i class="fas fa-trash" aria-hidden="true"></i> Hapus Semua
+                </button>
+            </div>
+            <div class="source-tabs" id="libraryTabs" role="tablist" aria-label="Bookmark dan Riwayat Baca">
+                <button type="button" class="source-tab" role="tab" id="tabLibraryBookmarks" data-tab="bookmarks" aria-selected="true" onclick="switchLibraryTab('bookmarks')">Bookmark</button>
+                <button type="button" class="source-tab" role="tab" id="tabLibraryHistory" data-tab="history" aria-selected="false" onclick="switchLibraryTab('history')">Riwayat Baca</button>
+            </div>
+            <div class="manga-grid" id="bookmarksGrid">
+                <!-- Cards rendered by JS -->
+            </div>
+            <div class="manga-grid" id="historyGrid" hidden>
+                <!-- History cards rendered by JS -->
+            </div>
+        </section>
+
+        <!-- Profile Section (Shinigami-style /user/me) -->
+        <section id="profileSection" style="display: none;">
+            <div class="profile-banner" id="profileBannerBox">
+                <img id="profileBannerImg" class="profile-banner-img" src="" alt="Banner profil" hidden>
+                <button type="button" class="profile-banner-edit" onclick="document.getElementById('bannerFileInput').click()" aria-label="Ganti banner profil" title="Ganti banner profil">
+                    <i class="fas fa-pen" aria-hidden="true"></i>
+                </button>
+            </div>
+
+            <div class="profile-header-row">
+                <div class="profile-identity-left">
+                    <div class="profile-avatar-box">
+                        <span class="avatar-initial avatar-initial-xl" id="profileUserInitial" hidden></span>
+                        <img id="profileAvatarImg" class="profile-avatar-img" src="" alt="Foto profil" width="96" height="96" referrerpolicy="no-referrer">
+                        <button type="button" class="profile-avatar-edit" onclick="document.getElementById('avatarFileInput').click()" aria-label="Ubah foto profil" title="Ubah foto profil">
+                            <i class="fas fa-pen" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <div class="profile-name-block">
+                        <div class="profile-name-line">
+                            <h2 id="profileDisplayName">Akun Google</h2>
+                            <button type="button" class="profile-inline-edit" onclick="editDisplayName()" aria-label="Ubah nama tampilan" title="Ubah nama">
+                                <i class="fas fa-pen" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <div class="profile-handle-line">
+                            <span id="profileUsername">@akun</span>
+                            <button type="button" class="profile-inline-edit" onclick="editUsername()" aria-label="Ubah username" title="Ubah username">
+                                <i class="fas fa-pen" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                        <p class="profile-joined" id="profileJoinedDate"></p>
+                    </div>
+                </div>
+
+                <div class="profile-actions-right">
+                    <button type="button" class="btn-secondary profile-action-btn" onclick="document.getElementById('avatarFileInput').click()">
+                        <i class="fas fa-camera" aria-hidden="true"></i> Ubah avatar
+                    </button>
+                    <button type="button" class="btn-secondary profile-action-btn" onclick="document.getElementById('bannerFileInput').click()">
+                        <i class="fas fa-image" aria-hidden="true"></i> Ubah banner
+                    </button>
+                    <button type="button" class="btn-secondary profile-action-btn" onclick="openOnboarding('taste')">
+                        <i class="fas fa-sliders" aria-hidden="true"></i> Atur selera
+                    </button>
+                </div>
+            </div>
+
+            <div class="profile-stats-grid">
+                <div class="profile-stat-card">
+                    <span class="profile-stat-value" id="profileStatHistory">0</span>
+                    <span class="profile-stat-label">Riwayat</span>
+                </div>
+                <div class="profile-stat-card">
+                    <span class="profile-stat-value" id="profileStatBookmarks">0</span>
+                    <span class="profile-stat-label">Bookmark</span>
+                </div>
+                <div class="profile-stat-card">
+                    <span class="profile-stat-value" id="profileStatTastes">0</span>
+                    <span class="profile-stat-label">Selera Genre</span>
+                </div>
+            </div>
+
+            <div class="profile-tabs" role="tablist" aria-label="Koleksi profil">
+                <button type="button" class="profile-tab" role="tab" id="profTabBookmarks" data-tab="bookmarks" aria-selected="true" onclick="switchProfileTab('bookmarks')">Bookmark</button>
+                <button type="button" class="profile-tab" role="tab" id="profTabHistory" data-tab="history" aria-selected="false" onclick="switchProfileTab('history')">Riwayat Baca</button>
+                <button type="button" class="profile-tab" role="tab" id="profTabTastes" data-tab="tastes" aria-selected="false" onclick="switchProfileTab('tastes')">Selera Baca</button>
+            </div>
+
+            <div id="profileTabContent"></div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-content">
+            <div class="footer-brand">
+                <a href="#" class="logo" onclick="showHome()">
+                    <i class="fas fa-book-open"></i> Komiku<span>Now</span>
+                </a>
+                <p>Platform baca manga, manhwa, dan manhua terbaru.</p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <p>© 2026 KomikuNow. Dibuat untuk pembelajaran. Semua konten milik pemiliknya masing-masing.</p>
+        </div>
+    </footer>
+
+    <!-- Detail Modal -->
+    <div class="modal-overlay" id="detailModal" style="display: none;">
+        <div class="modal-content detail-modal">
+            <button class="modal-close" onclick="closeModal('detailModal')" aria-label="Tutup"><i class="fas fa-times"></i></button>
+            <div id="detailContent" class="detail-content">
+                <!-- Detail rendered by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Better Auth Modal (Email/Password + Google) -->
+    <div class="modal-overlay" id="authModal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+        <div class="modal-content auth-modal">
+            <button type="button" class="modal-close" onclick="closeModal('authModal')" aria-label="Tutup"><i class="fas fa-times" aria-hidden="true"></i></button>
+            <div class="auth-modal-body">
+                <h2 id="authModalTitle"><i class="fas fa-shield-halved" aria-hidden="true"></i> Akun KomikuNow</h2>
+                <p id="authModalDesc">Masuk atau daftar untuk menyimpan bookmark, riwayat baca, dan profil Anda.</p>
+
+                <div class="auth-tabs" role="tablist" aria-label="Pilih masuk atau daftar">
+                    <button type="button" class="auth-tab" role="tab" id="authTabSignIn" aria-selected="true" aria-controls="betterSignInForm" onclick="switchAuthTab('signin')">Masuk</button>
+                    <button type="button" class="auth-tab" role="tab" id="authTabSignUp" aria-selected="false" aria-controls="betterSignUpForm" onclick="switchAuthTab('signup')">Daftar</button>
+                </div>
+
+                <form id="betterSignInForm" class="auth-form" onsubmit="handleBetterSignIn(event)" novalidate>
+                    <div class="auth-field">
+                        <label for="authSignInEmail">Email</label>
+                        <input type="email" id="authSignInEmail" name="email" placeholder="nama@email.com" autocomplete="email" required>
+                    </div>
+                    <div class="auth-field">
+                        <label for="authSignInPassword">Kata Sandi</label>
+                        <div class="auth-pass-wrap">
+                            <input type="password" id="authSignInPassword" name="password" placeholder="Masukkan kata sandi" autocomplete="current-password" minlength="6" required>
+                            <button type="button" class="auth-pass-toggle" onclick="togglePasswordVisibility('authSignInPassword', this)" aria-label="Tampilkan kata sandi">
+                                <i class="far fa-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="auth-error" id="authSignInError" role="alert" hidden></div>
+                    <button type="submit" class="auth-submit-btn" id="authSignInSubmit">Masuk</button>
+                </form>
+
+                <form id="betterSignUpForm" class="auth-form" onsubmit="handleBetterSignUp(event)" novalidate hidden>
+                    <div class="auth-field">
+                        <label for="authSignUpName">Nama Lengkap</label>
+                        <input type="text" id="authSignUpName" name="name" placeholder="Nama panggilan atau lengkap" autocomplete="name" required>
+                    </div>
+                    <div class="auth-field">
+                        <label for="authSignUpEmail">Email</label>
+                        <input type="email" id="authSignUpEmail" name="email" placeholder="nama@email.com" autocomplete="email" required>
+                    </div>
+                    <div class="auth-field">
+                        <label for="authSignUpPassword">Kata Sandi</label>
+                        <div class="auth-pass-wrap">
+                            <input type="password" id="authSignUpPassword" name="password" placeholder="Minimal 6 karakter" autocomplete="new-password" minlength="6" required>
+                            <button type="button" class="auth-pass-toggle" onclick="togglePasswordVisibility('authSignUpPassword', this)" aria-label="Tampilkan kata sandi">
+                                <i class="far fa-eye" aria-hidden="true"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="auth-error" id="authSignUpError" role="alert" hidden></div>
+                    <button type="submit" class="auth-submit-btn" id="authSignUpSubmit">Buat Akun</button>
+                </form>
+
+                <div class="auth-divider" id="authGsiDivider"><span>atau</span></div>
+                <div id="authModalGsiBtn" class="auth-modal-gsi"></div>
+                <div id="authModalSetupNote" class="auth-setup-note" hidden>
+                    <p><strong>Server Better Auth belum diatur.</strong></p>
+                    <p>Jalankan <code>auth-server</code> di lokal (<code>npm start</code>) atau isi <code>PRODUCTION_AUTH_BASE</code> di <code>config.js</code>.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Reader Modal -->
+    <div class="modal-overlay reader-modal-overlay" id="readerModal" style="display: none;">
+        <div class="reader-content">
+            <div class="reader-header" id="readerHeader">
+                <button class="btn-back" onclick="closeModal('readerModal')" aria-label="Kembali">
+                    <i class="fas fa-arrow-left"></i>
+                </button>
+                <div class="reader-title" id="readerTitle">Chapter</div>
+                <div class="reader-controls">
+                    <button class="btn-icon" onclick="changeChapter(-1)" title="Chapter sebelumnya" aria-label="Chapter sebelumnya">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                    <button class="btn-icon" onclick="changeChapter(1)" title="Chapter berikutnya" aria-label="Chapter berikutnya">
+                        <i class="fas fa-chevron-right"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="reader-progress"><div class="reader-progress-fill" id="readerProgressFill"></div></div>
+            <div class="reader-panels" id="readerPanels">
+                <!-- Chapter images rendered by JS -->
+            </div>
+            <div class="reader-footer">
+                <button class="btn-secondary" onclick="changeChapter(1)">
+                    <i class="fas fa-chevron-left"></i> Ch. Sebelumnya
+                </button>
+                <span class="reader-chapter-label" id="readerChapterLabel">Ch. 1</span>
+                <button class="btn-secondary" id="readerBtnNext" onclick="changeChapter(-1)">
+                    Ch. Berikutnya <i class="fas fa-chevron-right"></i>
+                </button>
+                <button class="btn-secondary btn-exit-reader" id="readerBtnExit" onclick="exitReader()" style="display: none;">
+                    <i class="fas fa-door-open"></i> Keluar Baca
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Account Profile Modal (logged in) -->
+    <div class="modal-overlay" id="accountModal" style="display: none;">
+        <div class="modal-content account-modal">
+            <button class="modal-close" onclick="closeModal('accountModal')" aria-label="Tutup"><i class="fas fa-times"></i></button>
+            <div class="account-modal-body">
+                <div class="account-profile-header">
+                    <div class="account-avatar-wrap">
+                        <span class="avatar-initial avatar-initial-lg" id="accountAvatarInitial" hidden></span>
+                        <img id="accountAvatarPreview" class="account-avatar" src="" alt="Foto profil akun" width="88" height="88" referrerpolicy="no-referrer">
+                    </div>
+                    <div class="account-identity">
+                        <h2 id="accountUserName">Akun Google</h2>
+                        <p id="accountUserEmail" class="account-email"></p>
+                        <div class="account-avatar-actions">
+                            <input type="file" id="avatarFileInput" accept="image/*" hidden onchange="handleAvatarUpload(event)">
+                            <input type="file" id="bannerFileInput" accept="image/*" hidden onchange="handleBannerUpload(event)">
+                            <button type="button" class="btn-secondary account-btn" onclick="document.getElementById('avatarFileInput').click()">
+                                <i class="fas fa-camera" aria-hidden="true"></i> Ganti Foto
+                            </button>
+                            <button type="button" class="btn-secondary account-btn" id="resetAvatarBtn" onclick="resetAvatarToGoogle()" hidden>
+                                <i class="fas fa-rotate-left" aria-hidden="true"></i> Reset Foto Google
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="account-stats">
+                    <div class="account-stat-item">
+                        <span class="account-stat-value" id="accountBookmarkCount">0</span>
+                        <span class="account-stat-label">Bookmark Tersimpan</span>
+                    </div>
+                    <div class="account-stat-item">
+                        <span class="account-stat-value" id="accountHistoryCount">0</span>
+                        <span class="account-stat-label">Riwayat Baca</span>
+                    </div>
+                </div>
+
+                <div class="account-footer-actions">
+                    <button type="button" class="btn-read" onclick="closeModal('accountModal');showBookmarks();">
+                        <i class="fas fa-bookmark" aria-hidden="true"></i> Lihat Bookmark
+                    </button>
+                    <button type="button" class="btn-secondary" onclick="closeModal('accountModal');logoutGoogle();">
+                        <i class="fas fa-right-from-bracket" aria-hidden="true"></i> Keluar Akun
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Guide Modal -->
+    <div class="modal-overlay" id="guideModal" style="display: none;">
+        <div class="modal-content account-modal">
+            <button class="modal-close" onclick="closeModal('guideModal')" aria-label="Tutup"><i class="fas fa-times"></i></button>
+            <div class="account-modal-body">
+                <h2 class="modal-heading-icon"><i class="far fa-circle-question" aria-hidden="true"></i> Panduan KomikuNow</h2>
+                <ul class="guide-list">
+                    <li><strong>2 Sumber Komik:</strong> Pilih sumber <strong>Shinigami</strong> atau <strong>Voratoon</strong> di bagian Update Terbaru, Populer, maupun Filter Genre.</li>
+                    <li><strong>Masuk dengan Google:</strong> Klik ikon profil di pojok kanan atas lalu pilih <strong>Masuk</strong> untuk login sekali klik dan mengganti foto profil Anda.</li>
+                    <li><strong>Bookmark &amp; Riwayat:</strong> Simpan komik favorit dengan tombol Bookmark di halaman detail komik untuk melanjutkan chapter terakhir dengan cepat.</li>
+                    <li><strong>Pintasan Keyboard:</strong> Tekan <code>Esc</code> untuk menutup popup atau reader, dan gunakan <code>Tab</code> + <code>Enter</code> untuk memilih komik atau chapter.</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <!-- Onboarding Modal (Shinigami-style 3-step setup) -->
+    <div class="modal-overlay onboarding-overlay" id="onboardingModal" style="display: none;">
+        <div class="onboarding-shell">
+            <header class="onboarding-topbar">
+                <span class="onboarding-brand">KOMIKUNOW ID</span>
+                <ol class="onboarding-steps" id="onboardingSteps">
+                    <li class="onboarding-step" data-step="profile"><span class="step-num">1</span> Profil</li>
+                    <li class="onboarding-step" data-step="taste"><span class="step-num">2</span> Selera</li>
+                    <li class="onboarding-step" data-step="done"><span class="step-num">3</span> Selesai</li>
+                </ol>
+                <button type="button" class="onboarding-close-btn" onclick="closeModal('onboardingModal')" aria-label="Tutup onboarding"><i class="fas fa-times" aria-hidden="true"></i></button>
+            </header>
+
+            <div class="onboarding-body">
+                <!-- Step 1: Profil -->
+                <div class="onboarding-panel" id="onbStepProfile">
+                    <h2>Pilih username kamu</h2>
+                    <p class="onboarding-sub">Cuma ini yang wajib. Avatar dan banner bisa diubah kapan saja.</p>
+
+                    <label class="onboarding-input-wrap" for="onbUsernameInput">
+                        <span class="onboarding-at">@</span>
+                        <input type="text" id="onbUsernameInput" maxlength="30" placeholder="username_kamu" autocomplete="off">
+                    </label>
+                    <p class="onboarding-hint">Nama yang tampil di profil kamu.</p>
+
+                    <div class="onboarding-media-card">
+                        <div class="onboarding-media-left">
+                            <div class="onboarding-avatar-preview">
+                                <span class="avatar-initial avatar-initial-md" id="onbAvatarInitial" hidden></span>
+                                <img id="onbAvatarImg" src="" alt="" width="48" height="48" referrerpolicy="no-referrer">
+                            </div>
+                            <div>
+                                <strong>Foto profil</strong>
+                                <span>JPG, PNG atau WebP, maks 5 MB</span>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-secondary onboarding-pick-btn" onclick="document.getElementById('avatarFileInput').click()">Ganti</button>
+                    </div>
+
+                    <div class="onboarding-media-card">
+                        <div class="onboarding-media-left">
+                            <div class="onboarding-banner-preview" id="onbBannerPreview">
+                                <img id="onbBannerImg" src="" alt="" hidden>
+                            </div>
+                            <div>
+                                <strong>Banner profil</strong>
+                                <span>JPG atau PNG, rasio 3:1</span>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-secondary onboarding-pick-btn" onclick="document.getElementById('bannerFileInput').click()">Ganti</button>
+                    </div>
+
+                    <div class="onboarding-mini-stats">
+                        <div class="onboarding-mini-stat"><strong id="onbStatHistory">0</strong><span>Riwayat baca</span></div>
+                        <div class="onboarding-mini-stat"><strong id="onbStatBookmarks">0</strong><span>Bookmark</span></div>
+                        <div class="onboarding-mini-stat"><strong id="onbStatTastes">0</strong><span>Genre pilihan</span></div>
+                    </div>
+
+                    <div class="onboarding-footer">
+                        <button type="button" class="btn-secondary" onclick="closeModal('onboardingModal')">Kembali</button>
+                        <button type="button" class="btn-read" onclick="saveOnboardingProfile()">Simpan &amp; Lanjut</button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Selera -->
+                <div class="onboarding-panel" id="onbStepTaste" hidden>
+                    <h2>Kamu suka baca apa?</h2>
+                    <p class="onboarding-sub" id="onbTasteStatus">Pilih minimal 3 genre biar beranda sesuai selera kamu.</p>
+
+                    <div class="onboarding-taste-group">
+                        <h3>GENRE</h3>
+                        <div class="onboarding-taste-grid" id="onbTasteGrid"></div>
+                    </div>
+
+                    <div class="onboarding-footer">
+                        <button type="button" class="btn-secondary" onclick="showOnboardingStep('profile')">Kembali</button>
+                        <div class="onboarding-footer-right">
+                            <button type="button" class="btn-secondary" onclick="showOnboardingStep('done')">Lewati</button>
+                            <button type="button" class="btn-read" onclick="saveOnboardingTaste()">Lanjut</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 3: Selesai -->
+                <div class="onboarding-panel" id="onbStepDone" hidden>
+                    <h2 id="onbDoneHeading">Kamu udah siap!</h2>
+                    <p class="onboarding-sub">Profil kamu jadi. Selera baca dan koleksi kamu sudah tersimpan.</p>
+
+                    <div class="onboarding-done-card">
+                        <div class="onboarding-done-top">
+                            <div class="onboarding-done-avatar">
+                                <span class="avatar-initial avatar-initial-lg" id="onbDoneInitial" hidden></span>
+                                <img id="onbDoneAvatarImg" src="" alt="" width="64" height="64" referrerpolicy="no-referrer">
+                            </div>
+                            <div>
+                                <strong id="onbDoneName">Akun Google</strong>
+                                <span id="onbDoneHandle">@akun</span>
+                            </div>
+                        </div>
+                        <div class="onboarding-done-stats">
+                            <div><strong id="onbDoneHistory">0</strong><span>Riwayat</span></div>
+                            <div><strong id="onbDoneBookmarks">0</strong><span>Bookmark</span></div>
+                            <div><strong id="onbDoneTasteCount">0</strong><span>Genre</span></div>
+                        </div>
+                    </div>
+
+                    <div class="onboarding-done-tastes">
+                        <span class="onboarding-done-label">BERANDA KAMU DIATUR PAKAI INI</span>
+                        <div id="onbDoneTasteTags" class="onboarding-done-tags"></div>
+                    </div>
+
+                    <div class="onboarding-footer">
+                        <button type="button" class="btn-secondary" onclick="showOnboardingStep('taste')">Kembali</button>
+                        <button type="button" class="btn-read" onclick="finishOnboarding()">Mulai Baca</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mobile Floating Bottom Navigation Dock (tampil hanya di layar mobile <= 768px) -->
+    <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="Navigasi utama mobile">
+        <button type="button" class="mobile-nav-item active" data-nav="home" onclick="showHome()" aria-current="page" aria-label="Home" title="Home">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5Z"/>
+            </svg>
+        </button>
+        <button type="button" class="mobile-nav-item" data-nav="latest" onclick="showLatest('latest')" aria-label="Terbaru & Populer" title="Terbaru & Populer">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/>
+                <path d="M8 2.5v4M16 2.5v4M3 9.5h18"/>
+                <path d="M8 14h2M14 14h2M8 17.5h2M14 17.5h2"/>
+            </svg>
+        </button>
+        <button type="button" class="mobile-nav-item" data-nav="history" onclick="showHistorySection()" aria-label="Riwayat Baca" title="Riwayat Baca">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+                <path d="M3 3v5h5"/>
+                <path d="M12 7v5l3.2 2"/>
+            </svg>
+        </button>
+        <button type="button" class="mobile-nav-item" data-nav="filter" onclick="showFilter()" aria-label="Genre" title="Genre">
+            <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"/>
+                <polygon points="10.2 10.2 15.8 8.2 13.8 13.8 8.2 15.8 10.2 10.2"/>
+            </svg>
+        </button>
+        <button type="button" class="mobile-nav-item" data-nav="bookmarks" onclick="showBookmarks('bookmarks')" aria-label="Bookmark" title="Bookmark">
+            <span class="mobile-nav-icon-wrap">
+                <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M7 4.5h10M5.2 8h13.6"/>
+                    <rect x="3.5" y="11" width="17" height="9.5" rx="2.5"/>
+                    <path d="M8.5 15.5h3"/>
+                </svg>
+                <span class="mobile-nav-badge is-empty" id="mobileBookmarkCount">0</span>
+            </span>
+        </button>
+    </nav>
+
+    <!-- Banner Install Aplikasi (PWA) -->
+    <aside class="pwa-install-banner" id="pwaInstallBanner" role="region" aria-label="Pasang aplikasi KomikuNow" hidden>
+        <img src="icons/icon-192.png" alt="Ikon KomikuNow" class="pwa-banner-icon" width="44" height="44">
+        <div class="pwa-banner-text">
+            <strong>Pasang KomikuNow</strong>
+            <span>Buka cepat seperti aplikasi dari layar utama</span>
+        </div>
+        <button type="button" class="pwa-banner-btn" id="pwaInstallBtn" onclick="promptInstallApp()">Install</button>
+        <button type="button" class="pwa-banner-close" id="pwaDismissBtn" onclick="dismissInstallBanner()" aria-label="Tutup tawaran install">
+            <i class="fas fa-xmark" aria-hidden="true"></i>
+        </button>
+    </aside>
+
+    <!-- Modal Panduan Install di iOS Safari -->
+    <div class="modal-overlay" id="iosInstallModal" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="iosInstallTitle">
+        <div class="modal-content ios-install-modal">
+            <button type="button" class="modal-close" onclick="closeModal('iosInstallModal')" aria-label="Tutup"><i class="fas fa-times" aria-hidden="true"></i></button>
+            <div class="ios-install-head">
+                <img src="icons/icon-192.png" alt="" width="56" height="56" class="ios-install-logo">
+                <h2 id="iosInstallTitle">Pasang di iPhone / iPad</h2>
+                <p>KomikuNow bisa dipasang langsung ke layar utama lewat Safari.</p>
+            </div>
+            <ol class="ios-install-steps">
+                <li>
+                    <span class="ios-step-num">1</span>
+                    <span>Ketuk ikon <strong>Bagikan</strong> (<i class="fas fa-arrow-up-from-bracket" aria-hidden="true"></i>) di bagian bawah Safari.</span>
+                </li>
+                <li>
+                    <span class="ios-step-num">2</span>
+                    <span>Geser ke bawah lalu pilih <strong>Tambah ke Layar Utama</strong>.</span>
+                </li>
+                <li>
+                    <span class="ios-step-num">3</span>
+                    <span>Ketuk <strong>Tambah</strong> di pojok kanan atas. KomikuNow siap dibuka tanpa bar browser.</span>
+                </li>
+            </ol>
+            <button type="button" class="btn-read ios-install-done" onclick="closeModal('iosInstallModal')">Mengerti</button>
+        </div>
+    </div>
+
+    <!-- Loading Spinner -->
+    <div class="loading-spinner" id="loadingSpinner" style="display: none;">
+        <div class="spinner"></div>
+        <p>Memuat data...</p>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast"></div>
+
+    <!-- Error Toast -->
+    <div class="error-toast" id="errorToast"></div>
+
+    <!-- Runtime config (URL API) - harus dimuat sebelum app.js -->
+    <script src="config.js?v=20261226-02" defer></script>
+    <!-- Client Shinigami langsung dari browser (api.shngm.io, CORS *) -->
+    <script src="shinigami.js?v=20261215-01" defer></script>
+    <script src="voratoon.js?v=20261215-01" defer></script>
+    <script src="app.js?v=20261226-02" defer></script>
+</body>
+</html>
