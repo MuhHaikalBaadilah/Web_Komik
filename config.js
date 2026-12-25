@@ -32,15 +32,28 @@
     var params = new URLSearchParams(window.location.search);
     var override = params.get('api');
 
-    var isLocal = ['localhost', '127.0.0.1', ''].indexOf(window.location.hostname) !== -1;
-    var fallback = isLocal
+    var isNativeApp = false;
+    try {
+        isNativeApp = Boolean(
+            window.Capacitor
+            && typeof window.Capacitor.isNativePlatform === 'function'
+            && window.Capacitor.isNativePlatform()
+        );
+    } catch (e) { isNativeApp = false; }
+
+    var isLocalDev = !isNativeApp
+        && ['localhost', '127.0.0.1', ''].indexOf(window.location.hostname) !== -1
+        && window.location.protocol !== 'capacitor:'
+        && !(window.location.hostname === 'localhost' && window.location.port === '');
+
+    var fallback = isLocalDev
         ? 'http://localhost:3000'
         : (PRODUCTION_API_BASE || window.location.origin);
 
     // Prioritas: default produksi DULU, override hanya bila eksplisit di URL.
     var apiBase = ((override || fallback) + '').replace(/\/+$/, '');
 
-    if (!isLocal && !PRODUCTION_API_BASE && !override) {
+    if (!isLocalDev && !PRODUCTION_API_BASE && !override) {
         try {
             console.warn(
                 '[KomikuNow] PRODUCTION_API_BASE belum diisi di config.js. ' +
@@ -74,7 +87,7 @@
     // Isi PRODUCTION_AUTH_BASE setelah auth-server di-deploy online (mis. Railway/Render/VPS).
     var PRODUCTION_AUTH_BASE = 'https://web-komik-delta.vercel.app';
     var authOverride = params.get('auth');
-    var authBase = ((authOverride || (isLocal ? 'http://localhost:3100' : PRODUCTION_AUTH_BASE)) + '').replace(/\/+$/, '');
+    var authBase = ((authOverride || (isLocalDev ? 'http://localhost:3100' : PRODUCTION_AUTH_BASE)) + '').replace(/\/+$/, '');
 
     // Google OAuth 2.0 Client ID untuk Login Google sekali klik (Google Identity Services).
     // Buat di Google Cloud Console -> Credentials -> OAuth Client ID (Web application),

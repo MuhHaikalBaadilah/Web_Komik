@@ -2232,7 +2232,7 @@ function initPWA() {
         const canRegister = window.location.protocol === 'https:' || host === 'localhost' || host === '127.0.0.1';
         if (canRegister) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js?v=20261226-01').catch((err) => {
+                navigator.serviceWorker.register('./sw.js?v=20261226-02').catch((err) => {
                     console.warn('[PWA] Gagal daftar service worker:', err);
                 });
             });
@@ -3256,11 +3256,12 @@ async function syncBetterAuthSession() {
 function openAuthModal() {
     switchAuthTab('signin');
     const authBase = getAuthApiBase();
+    const isNative = isCapacitorNative();
     const clientId = getGoogleClientId();
     const setupNote = document.getElementById('authModalSetupNote');
     const gsiBox = document.getElementById('authModalGsiBtn');
     const divider = document.getElementById('authGsiDivider');
-    const gsiReady = !!(window.google && google.accounts && google.accounts.id);
+    const gsiReady = !isNative && !!(window.google && google.accounts && google.accounts.id);
 
     if (setupNote) setupNote.hidden = !!authBase;
     if (divider) divider.hidden = !(clientId && gsiReady);
@@ -3714,6 +3715,7 @@ function logoutGoogle() {
 function initGoogleAuth(attempt = 0) {
     updateAuthUI();
     if (attempt === 0) syncBetterAuthSession();
+    if (isCapacitorNative()) return;
     const clientId = getGoogleClientId();
     if (!clientId) return;
 

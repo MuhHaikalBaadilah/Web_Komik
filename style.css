@@ -2074,7 +2074,9 @@ select:focus-visible,
     display: none;
 }
 
-html.is-native-app .notice-bar {
+html.is-native-app .notice-bar,
+html.is-native-app #authGsiDivider,
+html.is-native-app #authModalGsiBtn {
     display: none !important;
 }
 
