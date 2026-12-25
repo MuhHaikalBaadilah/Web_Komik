@@ -72,7 +72,7 @@
     // URL server autentikasi Better Auth (folder auth-server/).
     // Saat lokal otomatis memakai http://localhost:3100.
     // Isi PRODUCTION_AUTH_BASE setelah auth-server di-deploy online (mis. Railway/Render/VPS).
-    var PRODUCTION_AUTH_BASE = '';
+    var PRODUCTION_AUTH_BASE = 'https://web-komik-delta.vercel.app';
     var authOverride = params.get('auth');
     var authBase = ((authOverride || (isLocal ? 'http://localhost:3100' : PRODUCTION_AUTH_BASE)) + '').replace(/\/+$/, '');
 
