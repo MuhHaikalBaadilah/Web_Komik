@@ -12,7 +12,6 @@ const FILES = [
   'config.js',
   'shinigami.js',
   'voratoon.js',
-  'doujindesu.js',
   'manifest.webmanifest',
   'sw.js',
 ];

@@ -27,7 +27,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 
-    <link rel="stylesheet" href="style.css?v=20261223-09">
+    <link rel="stylesheet" href="style.css?v=20261225-01">
     <script>try{var gc=localStorage.getItem('komikunow_grid_cols');if(gc==='2'||gc==='3'||gc==='4')document.documentElement.setAttribute('data-grid-cols',gc);}catch(e){}</script>
 
     <!-- Font & ikon dimuat NON-blocking (media=print -> all saat selesai), font-display=swap -->
@@ -211,7 +211,6 @@
                         <button type="button" class="source-tab" role="tab" id="srcAll" data-src="all" aria-selected="false">Semua</button>
                         <button type="button" class="source-tab" role="tab" id="srcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
                         <button type="button" class="source-tab" role="tab" id="srcVoratoon" data-src="voratoon" aria-selected="false">Voratoon</button>
-                        <button type="button" class="source-tab" role="tab" id="srcDoujindesu" data-src="doujindesu" aria-selected="false">DoujinDesu</button>
                     </div>
                     <button type="button" class="grid-cycle-btn" data-grid-cycle onclick="cycleGridCols()" aria-label="Susunan 2x2. Ketuk untuk ubah ke 3x3" title="Ubah susunan grid (2x2 / 3x3 / 4x4)">
                         <svg class="grid-icon grid-icon-2" viewBox="0 0 20 20" width="20" height="20" fill="currentColor" aria-hidden="true"><use href="#icon-grid-2"></use></svg>
@@ -236,7 +235,6 @@
                 <div class="source-tabs" id="popularSourceTabs" role="tablist" aria-label="Sumber komik populer" hidden>
                     <button type="button" class="source-tab" role="tab" id="popSrcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
                     <button type="button" class="source-tab" role="tab" id="popSrcVoratoon" data-src="voratoon" aria-selected="false">Voratoon</button>
-                    <button type="button" class="source-tab" role="tab" id="popSrcDoujindesu" data-src="doujindesu" aria-selected="false">DoujinDesu</button>
                 </div>
                 <div class="manga-grid" id="popularGrid">
                     <!-- Cards rendered by JS -->
@@ -317,7 +315,6 @@
                 <div class="source-tabs" id="popularFullSourceTabs" role="tablist" aria-label="Sumber komik populer" hidden>
                     <button type="button" class="source-tab" role="tab" id="popFullSrcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
                     <button type="button" class="source-tab" role="tab" id="popFullSrcVoratoon" data-src="voratoon" aria-selected="false">Voratoon</button>
-                    <button type="button" class="source-tab" role="tab" id="popFullSrcDoujindesu" data-src="doujindesu" aria-selected="false">DoujinDesu</button>
                 </div>
                 <div class="manga-grid" id="popularFullGrid">
                     <!-- Cards rendered by JS -->
@@ -352,7 +349,6 @@
                 <div class="source-tabs filter-source-inline" id="filterSourceTabs" role="tablist" aria-label="Sumber filter genre" hidden>
                     <button type="button" class="source-tab" role="tab" id="fltSrcShinigami" data-src="shinigami" aria-selected="true">Shinigami</button>
                     <button type="button" class="source-tab" role="tab" id="fltSrcVoratoon" data-src="voratoon" aria-selected="false">Voratoon</button>
-                    <button type="button" class="source-tab" role="tab" id="fltSrcDoujindesu" data-src="doujindesu" aria-selected="false">DoujinDesu</button>
                 </div>
             </div>
 
@@ -666,7 +662,7 @@
             <div class="account-modal-body">
                 <h2 class="modal-heading-icon"><i class="far fa-circle-question" aria-hidden="true"></i> Panduan KomikuNow</h2>
                 <ul class="guide-list">
-                    <li><strong>3 Sumber Komik:</strong> Pilih sumber <strong>Shinigami</strong>, <strong>Voratoon</strong>, atau <strong>DoujinDesu</strong> di bagian Update Terbaru, Populer, maupun Filter Genre.</li>
+                    <li><strong>2 Sumber Komik:</strong> Pilih sumber <strong>Shinigami</strong> atau <strong>Voratoon</strong> di bagian Update Terbaru, Populer, maupun Filter Genre.</li>
                     <li><strong>Masuk dengan Google:</strong> Klik ikon profil di pojok kanan atas lalu pilih <strong>Masuk</strong> untuk login sekali klik dan mengganti foto profil Anda.</li>
                     <li><strong>Bookmark &amp; Riwayat:</strong> Simpan komik favorit dengan tombol Bookmark di halaman detail komik untuk melanjutkan chapter terakhir dengan cepat.</li>
                     <li><strong>Pintasan Keyboard:</strong> Tekan <code>Esc</code> untuk menutup popup atau reader, dan gunakan <code>Tab</code> + <code>Enter</code> untuk memilih komik atau chapter.</li>
@@ -887,11 +883,10 @@
     <div class="error-toast" id="errorToast"></div>
 
     <!-- Runtime config (URL API) - harus dimuat sebelum app.js -->
-    <script src="config.js?v=20261215-01" defer></script>
+    <script src="config.js?v=20261225-01" defer></script>
     <!-- Client Shinigami langsung dari browser (api.shngm.io, CORS *) -->
     <script src="shinigami.js?v=20261215-01" defer></script>
     <script src="voratoon.js?v=20261215-01" defer></script>
-    <script src="doujindesu.js?v=20261215-01" defer></script>
-    <script src="app.js?v=20261223-09" defer></script>
+    <script src="app.js?v=20261225-01" defer></script>
 </body>
 </html>

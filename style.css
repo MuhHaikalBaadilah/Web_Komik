@@ -962,11 +962,6 @@ select:focus-visible,
     z-index: 2;
 }
 
-.manga-cover .source-badge.source-doujindesu {
-    border-color: rgba(255, 107, 99, 0.55);
-    color: var(--accent-text);
-}
-
 .manga-cover .source-badge.source-voratoon {
     border-color: rgba(46, 184, 114, 0.5);
     color: var(--success);

@@ -512,11 +512,6 @@ function useShinigami(provider) {
         && typeof window.SHINIGAMI !== 'undefined';
 }
 
-function useDoujindesu(provider) {
-    return (provider || state.currentProvider) === 'doujindesu'
-        && typeof window.DOUJINDESU !== 'undefined';
-}
-
 function useVoratoon(provider) {
     return (provider || state.currentProvider) === 'voratoon'
         && typeof window.VORATOON !== 'undefined';
@@ -525,14 +520,6 @@ function useVoratoon(provider) {
 async function fetchLatest(page = 1) {
     if (useShinigami()) {
         const data = await SHINIGAMI.latest(page);
-        if (data && Array.isArray(data.data)) {
-            state.latestTotalPages = data.length_page || 1;
-            return data.data;
-        }
-        return [];
-    }
-    if (useDoujindesu()) {
-        const data = await DOUJINDESU.latest(page);
         if (data && Array.isArray(data.data)) {
             state.latestTotalPages = data.length_page || 1;
             return data.data;
@@ -551,9 +538,7 @@ async function fetchLatest(page = 1) {
 
 async function searchManga(keyword) {
     if (state.homeSource === 'voratoon' && useVoratoon('voratoon')) return VORATOON.search(keyword);
-    if (state.homeSource === 'doujindesu' && useDoujindesu('doujindesu')) return DOUJINDESU.search(keyword);
     if (useShinigami()) return SHINIGAMI.search(keyword);
-    if (useDoujindesu()) return DOUJINDESU.search(keyword);
     const data = await apiFetch(`/search?keyword=${encodeURIComponent(keyword)}&provider=${state.currentProvider}`);
     const d = data?.data;
     // /search bisa mengembalikan {data:[...]} atau {data:{data:[...]}}
@@ -563,7 +548,6 @@ async function searchManga(keyword) {
 
 async function fetchPopular() {
     if (useShinigami()) return SHINIGAMI.popular();
-    if (useDoujindesu()) return DOUJINDESU.popular();
     const data = await apiFetch(`/popular?provider=${state.currentProvider}`);
     const d = data?.data;
     if (d && Array.isArray(d.data)) return d.data;
@@ -572,7 +556,6 @@ async function fetchPopular() {
 
 async function fetchRecommended() {
     if (useShinigami()) return SHINIGAMI.recommended();
-    if (useDoujindesu()) return DOUJINDESU.recommended();
     const data = await apiFetch(`/recommended?provider=${state.currentProvider}`);
     const d = data?.data;
     if (d && Array.isArray(d.data)) return d.data;
@@ -581,14 +564,12 @@ async function fetchRecommended() {
 
 async function fetchDetail(mangaUrl, provider) {
     if (useShinigami(provider)) return SHINIGAMI.detail(mangaUrl);
-    if (useDoujindesu(provider)) return DOUJINDESU.detail(mangaUrl);
     const data = await apiFetch(`/detail/${encodeURIComponent(mangaUrl)}?provider=${provider || state.currentProvider}`);
     return data?.data || {};
 }
 
 async function fetchChapter(chapterUrl, provider) {
     if (useShinigami(provider)) return SHINIGAMI.read(chapterUrl);
-    if (useDoujindesu(provider)) return DOUJINDESU.read(chapterUrl);
     if (useVoratoon(provider)) return VORATOON.read(chapterUrl);
     const data = await apiFetch(`/read/${encodeURIComponent(chapterUrl)}?provider=${provider || state.currentProvider}`);
     const chapters = data?.data || [];
@@ -725,7 +706,6 @@ function timeAgo(value) {
 }
 
 function formatSourceLabel(src) {
-    if (src === 'doujindesu') return 'DoujinDesu';
     if (src === 'voratoon') return 'Voratoon';
     if (src === 'shinigami') return 'Shinigami';
     return '';
@@ -750,9 +730,7 @@ function createMangaCard(manga, index, showHot = false, showSource = false) {
 
     const cardClick = manga.source === 'voratoon'
         ? `openVoratoonDetail('${encodeURIComponent(getMangaIdFromHref(href))}')`
-        : manga.source === 'doujindesu'
-            ? `openDetail('${encodeURIComponent(href)}', 'doujindesu')`
-            : `openDetail('${encodeURIComponent(href)}')`;
+        : `openDetail('${encodeURIComponent(href)}')`;
 
     return `
         <div class="manga-card" role="button" tabindex="0" aria-label="${title}" onclick="${cardClick}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="animation-delay: ${index * 0.03}s">
@@ -1193,7 +1171,7 @@ async function loadHome() {
             if (state.homeSource === 'shinigami') {
                 const latestGrid = document.getElementById('latestGrid');
                 if (latestGrid) {
-                    latestGrid.innerHTML = '<div class="empty-state"><p>Gagal memuat Shinigami saat ini. Coba sumber Voratoon atau DoujinDesu di atas.</p><button type="button" class="btn-secondary" style="margin-top:0.75rem" onclick="loadHome()">Coba Lagi</button></div>';
+                    latestGrid.innerHTML = '<div class="empty-state"><p>Gagal memuat Shinigami saat ini. Coba sumber Voratoon di atas.</p><button type="button" class="btn-secondary" style="margin-top:0.75rem" onclick="loadHome()">Coba Lagi</button></div>';
                 }
             }
         } else {
@@ -1231,14 +1209,6 @@ async function fetchCombinedLatest(page = 1) {
             VORATOON.updates({ page }).then(items => ({
                 items: Array.isArray(items) ? items : [],
                 totalPages: Array.isArray(items) && items.length > 0 ? page + 1 : page
-            }))
-        );
-    }
-    if (typeof window.DOUJINDESU !== 'undefined') {
-        tasks.push(
-            DOUJINDESU.latest(page, 24).then(res => ({
-                items: res && Array.isArray(res.data) ? res.data : [],
-                totalPages: (res && res.length_page) || 1
             }))
         );
     }
@@ -1405,11 +1375,7 @@ async function loadFilterPool(sourceOverride) {
     if (!filterState.poolPromises[src]) {
         filterState.poolPromises[src] = (async () => {
             const jobs = [];
-            if (src === 'doujindesu' && typeof window.DOUJINDESU !== 'undefined') {
-                jobs.push({ kind: 'l', page: 1, stride: 24, req: DOUJINDESU.latest(1, 24).then(r => r.data || []) });
-                jobs.push({ kind: 'l', page: 2, stride: 24, req: DOUJINDESU.latest(2, 24).then(r => r.data || []) });
-                jobs.push({ kind: 'p', page: 1, stride: 24, req: DOUJINDESU.popular(24) });
-            } else if (src === 'voratoon' && typeof window.VORATOON !== 'undefined' && VORATOON.enabled()) {
+            if (src === 'voratoon' && typeof window.VORATOON !== 'undefined' && VORATOON.enabled()) {
                 const res = await VORATOON.all(34); // ~1.020 judul awal (total 10.905 di server)
                 const vb = filterState.voratoonBrowse;
                 vb.genres = res.genres || [];
@@ -1467,9 +1433,7 @@ async function loadFilterPool(sourceOverride) {
 function getFilterFacets() {
     const pool = filterState.pool || [];
     const genreMap = new Map();
-    const isDoujin = filterState.source === 'doujindesu';
-    const defaultTypes = isDoujin ? ['Doujinshi', 'Manga', 'Manhwa'] : FILTER_DEFAULT_TYPES;
-    const typeMap = new Map(defaultTypes.map(t => [normKey(t), t]));
+    const typeMap = new Map(FILTER_DEFAULT_TYPES.map(t => [normKey(t), t]));
     if (filterState.source === 'voratoon' && filterState.voratoonBrowse.genres.length) {
         filterState.voratoonBrowse.genres.forEach(name => {
             const k = normKey(name);
@@ -1483,7 +1447,7 @@ function getFilterFacets() {
             if (e) e.count++;
             else genreMap.set(k, { name, count: 1 });
         });
-        if (m.type && !(isDoujin && normKey(m.type) === 'manhua') && !typeMap.has(normKey(m.type))) {
+        if (m.type && !typeMap.has(normKey(m.type))) {
             typeMap.set(normKey(m.type), m.type);
         }
     });
@@ -1617,7 +1581,7 @@ function applyFilterHash(hash) {
     const p = new URLSearchParams((hash.split('?')[1]) || '');
     const f = filterState;
     const src = p.get('source');
-    f.source = ['shinigami', 'voratoon', 'doujindesu'].includes(src) ? src : 'shinigami';
+    f.source = ['shinigami', 'voratoon'].includes(src) ? src : 'shinigami';
     f.pool = f.pools[f.source] || null;
     f.titleQuery = (p.get('q') || '').slice(0, 80);
     f.genres = (p.get('genre') || '').split(',').map(s => s.trim()).filter(Boolean).slice(0, 8);
@@ -1753,9 +1717,7 @@ function createFilterRowCard(manga, index) {
 
     const cardClick = srcKey === 'voratoon'
         ? `openVoratoonDetail('${encodeURIComponent(getMangaIdFromHref(href))}')`
-        : srcKey === 'doujindesu'
-            ? `openDetail('${encodeURIComponent(href)}', 'doujindesu')`
-            : `openDetail('${encodeURIComponent(href)}')`;
+        : `openDetail('${encodeURIComponent(href)}')`;
 
     return `
         <div class="filter-card-row" role="button" tabindex="0" aria-label="${escapeHtml(title)}" onclick="${cardClick}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="animation-delay:${index * 0.02}s">
@@ -2057,7 +2019,7 @@ function updateFilterSourceTabsUI() {
 }
 
 async function setFilterSource(src) {
-    if (!['shinigami', 'voratoon', 'doujindesu'].includes(src)) return;
+    if (!['shinigami', 'voratoon'].includes(src)) return;
     if (src === filterState.source && filterState.pools[src]) return;
     filterState.source = src;
     filterState.genres = [];
@@ -2123,7 +2085,7 @@ function searchByGenre(genre) {
         : (state.homeSource || 'shinigami');
     closeModal('detailModal');
     Object.assign(filterState, {
-        source: ['shinigami', 'voratoon', 'doujindesu'].includes(src) ? src : 'shinigami',
+        source: ['shinigami', 'voratoon'].includes(src) ? src : 'shinigami',
         genres: [genre],
         type: '',
         status: '',
@@ -2270,7 +2232,7 @@ function initPWA() {
         const canRegister = window.location.protocol === 'https:' || host === 'localhost' || host === '127.0.0.1';
         if (canRegister) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js?v=20261223-09').catch((err) => {
+                navigator.serviceWorker.register('./sw.js?v=20261225-01').catch((err) => {
                     console.warn('[PWA] Gagal daftar service worker:', err);
                 });
             });
@@ -2386,7 +2348,6 @@ function updatePopularSourceTabsUI() {
 }
 
 async function fetchPopularBySource(src) {
-    if (src === 'doujindesu') return DOUJINDESU.popular(24);
     if (src === 'voratoon') return VORATOON.popular();
     return fetchPopular();
 }
@@ -2412,7 +2373,7 @@ async function setPopularSource(src, opts = {}) {
         console.error('Popular source error (' + src + '):', err);
         delete state.fetchCache['popular:' + src];
         if (state.popularSource !== src) return;
-        const label = src === 'shinigami' ? 'Shinigami' : src === 'voratoon' ? 'Voratoon' : 'DoujinDesu';
+        const label = src === 'voratoon' ? 'Voratoon' : 'Shinigami';
         const errHtml = `<div class="empty-state"><p>Gagal memuat komik populer dari ${label}. Coba sumber lain atau muat ulang.</p><button type="button" class="btn-secondary" style="margin-top:0.75rem" onclick="setPopularSource('${src}', { force: true })">Coba Lagi</button></div>`;
         if (homeGrid) homeGrid.innerHTML = errHtml;
         if (fullGrid) fullGrid.innerHTML = errHtml;
@@ -2443,21 +2404,6 @@ async function setHomeSource(src) {
         }
         return;
     }
-    if (src === 'doujindesu') {
-        grid.innerHTML = '<div class="empty-state"><p>Memuat daftar komik terbaru dari DoujinDesu...</p></div>';
-        try {
-            const res = await once('doujindesu:latest', () => DOUJINDESU.latest(1, 12));
-            const items = (res && res.data) || [];
-            if (state.homeSource !== 'doujindesu') return;
-            if (!items.length) throw new Error('kosong');
-            renderMangaGrid('latestGrid', items, false, true);
-        } catch (err) {
-            console.error('DoujinDesu error:', err);
-            if (state.homeSource !== 'doujindesu') return;
-            grid.innerHTML = '<div class="empty-state"><p>Gagal memuat daftar dari DoujinDesu.</p><button type="button" class="btn-secondary" style="margin-top:0.75rem" onclick="state.homeSource=\'\';setHomeSource(\'doujindesu\')">Coba Lagi</button></div>';
-        }
-        return;
-    }
     grid.innerHTML = '<div class="empty-state"><p>Memuat daftar komik terbaru dari Voratoon...</p></div>';
     try {
         const items = (await once('voratoon:updates', () => VORATOON.updates())).slice(0, 12);
@@ -2471,17 +2417,14 @@ async function setHomeSource(src) {
     }
 }
 
-function initSourceTabGroup(wrapId, voratoonBtnId, doujinBtnId, onSelect) {
+function initSourceTabGroup(wrapId, voratoonBtnId, onSelect) {
     const wrap = document.getElementById(wrapId);
     if (!wrap) return;
     const hasVoratoon = !!(window.VORATOON && VORATOON.enabled());
-    const hasDoujindesu = !!window.DOUJINDESU;
-    if (!hasVoratoon && !hasDoujindesu) return;
+    if (!hasVoratoon) return;
 
     const btnVoratoon = document.getElementById(voratoonBtnId);
     if (btnVoratoon) btnVoratoon.hidden = !hasVoratoon;
-    const btnDoujin = document.getElementById(doujinBtnId);
-    if (btnDoujin) btnDoujin.hidden = !hasDoujindesu;
 
     wrap.hidden = false;
     wrap.querySelectorAll('.source-tab').forEach(btn => {
@@ -2490,10 +2433,10 @@ function initSourceTabGroup(wrapId, voratoonBtnId, doujinBtnId, onSelect) {
 }
 
 function initSourceTabs() {
-    initSourceTabGroup('sourceTabs', 'srcVoratoon', 'srcDoujindesu', setHomeSource);
-    initSourceTabGroup('popularSourceTabs', 'popSrcVoratoon', 'popSrcDoujindesu', setPopularSource);
-    initSourceTabGroup('popularFullSourceTabs', 'popFullSrcVoratoon', 'popFullSrcDoujindesu', setPopularSource);
-    initSourceTabGroup('filterSourceTabs', 'fltSrcVoratoon', 'fltSrcDoujindesu', setFilterSource);
+    initSourceTabGroup('sourceTabs', 'srcVoratoon', setHomeSource);
+    initSourceTabGroup('popularSourceTabs', 'popSrcVoratoon', setPopularSource);
+    initSourceTabGroup('popularFullSourceTabs', 'popFullSrcVoratoon', setPopularSource);
+    initSourceTabGroup('filterSourceTabs', 'fltSrcVoratoon', setFilterSource);
 }
 document.addEventListener('DOMContentLoaded', initSourceTabs);
 
@@ -2726,7 +2669,7 @@ function renderReaderChapter(chapter) {
 
     const vProxy = (window.KOMIKUNOW_CONFIG && window.KOMIKUNOW_CONFIG.VORATOON_PROXY) || '';
     panelContainer.innerHTML = panels.map((url, i) => {
-        const needsCors = url.indexOf('doujin.desu.xxx/api/proxy-image') !== -1 || (vProxy && url.indexOf(vProxy) === 0);
+        const needsCors = Boolean(vProxy && url.indexOf(vProxy) === 0);
         const corsAttr = needsCors ? ' crossorigin="anonymous"' : '';
         return `<img src="${url}" alt="Page ${i + 1}" loading="lazy" decoding="async" referrerpolicy="no-referrer"${corsAttr} onerror="this.style.display='none'">`;
     }).join('');

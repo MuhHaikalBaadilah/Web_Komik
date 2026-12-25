@@ -10,7 +10,6 @@ on:
       - 'config.js'
       - 'shinigami.js'
       - 'voratoon.js'
-      - 'doujindesu.js'
       - 'manifest.webmanifest'
       - 'sw.js'
       - 'icons/**'
@@ -36,7 +35,7 @@ jobs:
         run: |
           rm -rf _site
           mkdir -p _site
-          cp index.html style.css app.js config.js shinigami.js voratoon.js doujindesu.js manifest.webmanifest sw.js _site/
+          cp index.html style.css app.js config.js shinigami.js voratoon.js manifest.webmanifest sw.js _site/
           cp -r icons _site/icons
           touch _site/.nojekyll
           ls -la _site

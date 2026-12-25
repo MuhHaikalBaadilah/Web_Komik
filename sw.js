@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'komikunow-shell-v6';
+const CACHE_NAME = 'komikunow-shell-v7';
 const APP_SHELL = [
   './',
   './index.html',
@@ -14,7 +14,6 @@ const APP_SHELL = [
   './config.js',
   './shinigami.js',
   './voratoon.js',
-  './doujindesu.js',
   './app.js'
 ];
 
