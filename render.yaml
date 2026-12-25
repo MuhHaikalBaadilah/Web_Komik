@@ -17,3 +17,21 @@ services:
         value: production
       - key: NODE_VERSION
         value: 22.11.0
+
+  - type: web
+    name: komikunow-auth
+    runtime: node
+    plan: free
+    rootDir: auth-server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 24.1.0
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: TRUSTED_ORIGINS
+        value: https://muhhaikalbaadilah.github.io,https://localhost,http://localhost,capacitor://localhost,http://localhost:8000,http://127.0.0.1:8000
