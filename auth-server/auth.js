@@ -67,6 +67,9 @@ export const auth = betterAuth({
     minPasswordLength: 6,
     autoSignIn: true,
   },
+  account: {
+    storeStateStrategy: 'cookie',
+  },
   socialProviders: hasGoogle
     ? {
         google: {

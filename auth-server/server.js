@@ -37,7 +37,22 @@ app.all('/api/auth/*splat', toNodeHandler(auth));
 
 app.use(express.json());
 
-app.get(['/', '/health'], (_req, res) => {
+app.get(['/', '/health'], (req, res) => {
+  const errCode = typeof req.query.error === 'string' ? req.query.error : '';
+  if (errCode) {
+    const desc = typeof req.query.error_description === 'string' ? req.query.error_description : '';
+    return res
+      .status(400)
+      .type('html')
+      .send(
+        renderAuthResultHtml({
+          title: 'Login Google Gagal',
+          message: desc ? `${errCode}: ${desc}` : `Terjadi kendala saat login (${errCode}). Silakan coba lagi.`,
+          deepLink: `id.komikunow.app://auth?error=${encodeURIComponent(errCode)}`,
+          buttonLabel: 'Kembali ke KomikuNow',
+        }),
+      );
+  }
   res.json({
     ok: true,
     service: 'komikunow-auth-server',
@@ -132,6 +147,7 @@ app.get('/auth/google-start', async (req, res) => {
       body: {
         provider: 'google',
         callbackURL,
+        errorCallbackURL: callbackURL,
       },
       headers: fromNodeHeaders(req.headers),
       asResponse: true,
