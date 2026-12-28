@@ -1,0 +1,60 @@
+{
+  "name": "KomikuNow - Baca Manga, Manhwa, Manhua",
+  "short_name": "KomikuNow",
+  "description": "Baca ribuan judul manga, manhwa, dan manhua terbaru dari berbagai sumber secara gratis.",
+  "lang": "id",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0B0C10",
+  "theme_color": "#0B0C10",
+  "categories": ["books", "comics", "entertainment"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Update Terbaru",
+      "short_name": "Terbaru",
+      "url": "./#latest",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Komik Populer",
+      "short_name": "Populer",
+      "url": "./#popular",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Daftar & Genre",
+      "short_name": "Genre",
+      "url": "./#filter",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Bookmark Saya",
+      "short_name": "Bookmark",
+      "url": "./#bookmarks",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
