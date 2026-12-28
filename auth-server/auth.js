@@ -41,7 +41,9 @@ const trustedOrigins = (process.env.TRUSTED_ORIGINS || [
   .map((s) => s.trim())
   .filter(Boolean);
 
-const hasGoogle = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
+const googleClientId = (process.env.GOOGLE_CLIENT_ID || '').trim();
+const googleClientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim();
+const hasGoogle = Boolean(googleClientId && googleClientSecret);
 const isProd = process.env.NODE_ENV === 'production' || isVercel;
 const authSecret = (process.env.BETTER_AUTH_SECRET || '').trim();
 if (isProd && authSecret.length < 32) {
@@ -68,8 +70,8 @@ export const auth = betterAuth({
   socialProviders: hasGoogle
     ? {
         google: {
-          clientId: process.env.GOOGLE_CLIENT_ID,
-          clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+          clientId: googleClientId,
+          clientSecret: googleClientSecret,
         },
       }
     : {},
