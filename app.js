@@ -83,6 +83,7 @@ function addBookmark(manga) {
 
     const newBookmark = {
         mangaId: manga.mangaId,
+        provider: manga.provider || 'shinigami',
         title: manga.title,
         thumbnail: manga.thumbnail || '',
         type: manga.type || 'Manga',
@@ -118,6 +119,7 @@ function toggleBookmark() {
     } else {
         const mangaInfo = {
             mangaId: state.currentMangaUrl,
+            provider: state.detailProvider || state.currentProvider || 'shinigami',
             title: state.currentDetail.title,
             thumbnail: state.currentDetail.thumbnail,
             type: state.currentDetail.type,
@@ -236,36 +238,46 @@ function renderBookmarks() {
         const progress = b.totalChapters > 0
             ? Math.min(100, Math.round(((b.lastChapterIndex + 1) / b.totalChapters) * 100))
             : 0;
+        const safeId = escapeHtml(b.mangaId || '');
+        const safeIdArg = encodeURIComponent(b.mangaId || '');
+        const safeTitle = escapeHtml(b.title || 'Komik');
+        const safeType = escapeHtml(b.type || 'Manga');
+        const safeStatus = escapeHtml(b.status || 'Unknown');
+        const safeLastCh = escapeHtml(b.lastChapterTitle || 'Belum dibaca');
+        const safeThumb = escapeHtml(b.thumbnail || '');
+        const openHandler = b.provider === 'voratoon'
+            ? `openVoratoonDetail('${safeIdArg}')`
+            : `openDetail('/manga/${safeIdArg}')`;
 
         return `
             <div class="manga-card" style="animation-delay: ${i * 0.05}s">
-                <div class="manga-cover" onclick="openDetail('/manga/${b.mangaId}')">
-                    <span class="type-badge">${b.type || 'Manga'}</span>
+                <div class="manga-cover" onclick="${openHandler}">
+                    <span class="type-badge">${safeType}</span>
                     <div class="bookmark-actions">
-                        <button class="btn-card-action btn-card-resume" onclick="event.stopPropagation(); resumeBookmark('${b.mangaId}')" title="Lanjut baca">
-                            <i class="fas fa-play"></i>
+                        <button class="btn-card-action btn-card-resume" onclick="event.stopPropagation(); resumeBookmark(decodeURIComponent('${safeIdArg}'))" title="Lanjut baca" aria-label="Lanjut baca ${safeTitle}">
+                            <i class="fas fa-play" aria-hidden="true"></i>
                         </button>
-                        <button class="btn-card-action btn-card-remove" onclick="event.stopPropagation(); removeBookmark('${b.mangaId}')" title="Hapus">
-                            <i class="fas fa-times"></i>
+                        <button class="btn-card-action btn-card-remove" onclick="event.stopPropagation(); removeBookmark(decodeURIComponent('${safeIdArg}'))" title="Hapus" aria-label="Hapus bookmark ${safeTitle}">
+                            <i class="fas fa-times" aria-hidden="true"></i>
                         </button>
                     </div>
                     ${b.thumbnail
-                        ? `<img src="${b.thumbnail}" alt="${b.title}" loading="lazy" onerror="this.parentElement.innerHTML='<div class=\\'no-image\\'><i class=\\'fas fa-book-open\\'></i></div>'">`
-                        : `<div class="no-image"><i class="fas fa-book-open"></i></div>`}
+                        ? `<img src="${safeThumb}" alt="${safeTitle}" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.innerHTML='<div class=\\'no-image\\'><i class=\\'fas fa-book-open\\'></i></div>'">`
+                        : `<div class="no-image"><i class="fas fa-book-open" aria-hidden="true"></i></div>`}
                     ${progress > 0 ? `
                         <div class="bookmark-progress">
-                            <i class="fas fa-book-open"></i>
+                            <i class="fas fa-book-open" aria-hidden="true"></i>
                             <div class="progress-bar"><div class="progress-bar-fill" style="width:${progress}%"></div></div>
                         </div>` : ''}
                 </div>
                 <div class="manga-info">
-                    <div class="manga-title" onclick="openDetail('/manga/${b.mangaId}')">${b.title}</div>
+                    <div class="manga-title" onclick="${openHandler}">${safeTitle}</div>
                     <div class="manga-meta">
-                        <span class="manga-status ${getStatusClass(b.status)}">${b.status || 'Unknown'}</span>
-                        <span>${b.lastChapterTitle || 'Belum dibaca'}</span>
+                        <span class="manga-status ${getStatusClass(b.status)}">${safeStatus}</span>
+                        <span>${safeLastCh}</span>
                     </div>
-                    <div class="bookmark-continue-btn" onclick="resumeBookmark('${b.mangaId}')">
-                        <i class="fas fa-play"></i> Lanjut Baca
+                    <div class="bookmark-continue-btn" onclick="resumeBookmark(decodeURIComponent('${safeIdArg}'))">
+                        <i class="fas fa-play" aria-hidden="true"></i> Lanjut Baca
                     </div>
                 </div>
             </div>`;
@@ -390,9 +402,12 @@ async function resumeBookmark(mangaId) {
     const bookmark = getBookmarkById(mangaId);
     if (!bookmark) return;
 
+    const prov = bookmark.provider || state.currentProvider || 'shinigami';
     showLoading(true);
     try {
-        const detail = await fetchDetail(mangaId, state.currentProvider);
+        const detail = prov === 'voratoon' && typeof window.VORATOON !== 'undefined'
+            ? await VORATOON.detail(mangaId)
+            : await fetchDetail(mangaId, prov);
         if (!detail || Object.keys(detail).length === 0) {
             showToast('Gagal memuat data komik.', true);
             return;
@@ -400,7 +415,8 @@ async function resumeBookmark(mangaId) {
 
         state.currentDetail = detail;
         state.currentMangaUrl = mangaId;
-        state.currentChapters = detail.chapter || [];
+        state.detailProvider = prov;
+        state.currentChapters = detail.chapter || detail.chapters || [];
 
         let resumeIndex = bookmark.lastChapterIndex;
         if (resumeIndex < 0 || resumeIndex >= state.currentChapters.length) {
@@ -2232,7 +2248,7 @@ function initPWA() {
         const canRegister = window.location.protocol === 'https:' || host === 'localhost' || host === '127.0.0.1';
         if (canRegister) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js?v=20261226-02').catch((err) => {
+                navigator.serviceWorker.register('./sw.js?v=20261228-01').catch((err) => {
                     console.warn('[PWA] Gagal daftar service worker:', err);
                 });
             });
@@ -2467,13 +2483,16 @@ async function openVoratoonDetail(encodedSlug) {
                 <div class="detail-cover">${coverHtml}</div>
                 <div class="detail-info">
                     <h2>${escapeHtml(title)}</h2>
+                    <button type="button" class="btn-bookmark" id="detailBookmarkBtn" onclick="toggleBookmark()">
+                        <i class="fas fa-bookmark" aria-hidden="true"></i> Bookmark
+                    </button>
                     <div class="detail-badges">
                         <span class="detail-badge primary">${escapeHtml(d.type)}</span>
                         <span class="detail-badge">${escapeHtml(d.status)}</span>
                         ${d.rating ? `<span class="detail-badge warning"><i class="fas fa-star" aria-hidden="true"></i> ${parseFloat(d.rating).toFixed(1)}</span>` : ''}
                         ${d.author ? `<span class="detail-badge"><i class="fas fa-pen-nib" aria-hidden="true"></i> ${escapeHtml(d.author)}</span>` : ''}
                     </div>
-                    ${genres.length ? `<div class="detail-genres">${genres.map(g => `<button type="button" class="genre-tag" onclick="searchByGenre('${escapeHtml(g).replace(/'/g, "\\'")}')">${escapeHtml(g)}</button>`).join('')}</div>` : ''}
+                    ${genres.length ? `<div class="detail-genres">${genres.map(g => `<button type="button" class="genre-tag" onclick="searchByGenre(decodeURIComponent('${encodeURIComponent(g)}'))">${escapeHtml(g)}</button>`).join('')}</div>` : ''}
                     <div class="detail-description">${escapeHtml(safeText(d.description, 'Tidak ada deskripsi.'))}</div>
                 </div>
             </div>
@@ -2487,6 +2506,7 @@ async function openVoratoonDetail(encodedSlug) {
                         </div>`).join('') || '<div class="empty-state"><p>Belum ada chapter.</p></div>'}
                 </div>
             </div>`;
+        updateBookmarkButton();
         showModal('detailModal');
     } catch (err) {
         console.error('Voratoon detail error:', err);
@@ -2551,20 +2571,20 @@ function renderDetailModal(detail) {
 
     const statusClass = getStatusClass(status);
     const statusBadge = statusClass
-        ? `<span class="detail-badge ${statusClass}">${status}</span>`
-        : status ? `<span class="detail-badge">${status}</span>` : '';
+        ? `<span class="detail-badge ${statusClass}">${escapeHtml(status)}</span>`
+        : status ? `<span class="detail-badge">${escapeHtml(status)}</span>` : '';
 
     const badges = `
-        ${type ? `<span class="detail-badge primary">${type}</span>` : ''}
+        ${type ? `<span class="detail-badge primary">${escapeHtml(type)}</span>` : ''}
         ${statusBadge}
         ${rating ? `<span class="detail-badge warning"><i class="fas fa-star" aria-hidden="true"></i> ${rating}</span>` : ''}
-        ${author ? `<span class="detail-badge"><i class="fas fa-pen-nib" aria-hidden="true"></i> ${author}</span>` : ''}
-        ${released ? `<span class="detail-badge"><i class="fas fa-calendar" aria-hidden="true"></i> ${released}</span>` : ''}
+        ${author ? `<span class="detail-badge"><i class="fas fa-pen-nib" aria-hidden="true"></i> ${escapeHtml(author)}</span>` : ''}
+        ${released ? `<span class="detail-badge"><i class="fas fa-calendar" aria-hidden="true"></i> ${escapeHtml(released)}</span>` : ''}
     `;
 
     const genreTags = genres.length > 0 ? `
         <div class="detail-genres">
-            ${genres.map(g => `<button class="genre-tag" onclick="searchByGenre('${g.replace(/'/g, "\\'")}')">${g}</button>`).join('')}
+            ${genres.map(g => `<button class="genre-tag" onclick="searchByGenre(decodeURIComponent('${encodeURIComponent(g)}'))">${escapeHtml(g)}</button>`).join('')}
         </div>` : '';
 
     const chapterList = chapters.length > 0 ? `
@@ -2574,10 +2594,10 @@ function renderDetailModal(detail) {
                 ${chapters.map((ch, idx) => `
                     <div class="chapter-item" role="button" tabindex="0" onclick="openReader('${encodeURIComponent(getMangaIdFromHref(ch.href))}', ${idx})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}">
                         <div class="chapter-info">
-                            <span class="chapter-number">${ch.number != null ? `#${ch.number}` : `Ch. ${idx + 1}`}</span>
-                            <span class="chapter-title">${safeText(ch.title, '')}</span>
+                            <span class="chapter-number">${ch.number != null ? `#${escapeHtml(String(ch.number))}` : `Ch. ${idx + 1}`}</span>
+                            <span class="chapter-title">${escapeHtml(safeText(ch.title, ''))}</span>
                         </div>
-                        <span class="chapter-date">${formatDate(ch.date)}</span>
+                        <span class="chapter-date">${escapeHtml(formatDate(ch.date))}</span>
                     </div>`).join('')}
             </div>
         </div>` : `<div class="empty-state"><p>Belum ada chapter.</p></div>`;
@@ -2589,13 +2609,13 @@ function renderDetailModal(detail) {
         <div class="detail-header">
             <div class="detail-cover">${coverHtml}</div>
             <div class="detail-info">
-                <h2>${title}</h2>
+                <h2>${escapeHtml(title)}</h2>
                 <button class="btn-bookmark" id="detailBookmarkBtn" onclick="toggleBookmark()">
                     <i class="fas fa-bookmark"></i> Bookmark
                 </button>
                 <div class="detail-badges">${badges}</div>
                 ${genreTags}
-                <div class="detail-description">${description}</div>
+                <div class="detail-description">${escapeHtml(description)}</div>
             </div>
         </div>
         ${chapterList}
@@ -3544,8 +3564,13 @@ function switchProfileTab(tab) {
         box.innerHTML = `<div class="empty-state"><i class="fas fa-bookmark" aria-hidden="true"></i><p>Belum ada komik yang di-bookmark.</p></div>`;
         return;
     }
-    box.innerHTML = `<div class="manga-grid">${bookmarks.map((b, i) => `
-        <div class="manga-card" role="button" tabindex="0" onclick="openDetail('/manga/${escapeHtml(b.mangaId)}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="animation-delay:${i * 0.03}s">
+    box.innerHTML = `<div class="manga-grid">${bookmarks.map((b, i) => {
+        const arg = encodeURIComponent(b.mangaId || '');
+        const clickHandler = b.provider === 'voratoon'
+            ? `openVoratoonDetail('${arg}')`
+            : `openDetail('/manga/${arg}')`;
+        return `
+        <div class="manga-card" role="button" tabindex="0" onclick="${clickHandler}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="animation-delay:${i * 0.03}s">
             <div class="manga-cover">
                 <span class="type-badge">${escapeHtml(b.type || 'Manga')}</span>
                 ${b.thumbnail ? `<img src="${escapeHtml(b.thumbnail)}" alt="${escapeHtml(b.title)}" loading="lazy" referrerpolicy="no-referrer">` : `<div class="no-image"><i class="fas fa-book-open" aria-hidden="true"></i></div>`}
@@ -3554,7 +3579,8 @@ function switchProfileTab(tab) {
                 <div class="manga-title">${escapeHtml(b.title)}</div>
                 <div class="manga-meta"><span class="manga-status ${getStatusClass(b.status)}">${escapeHtml(b.status || 'Ongoing')}</span><span>${escapeHtml(b.lastChapterTitle || 'Belum dibaca')}</span></div>
             </div>
-        </div>`).join('')}</div>`;
+        </div>`;
+    }).join('')}</div>`;
 }
 
 // =============================================

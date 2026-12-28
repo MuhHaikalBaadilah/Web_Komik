@@ -41,11 +41,15 @@ const trustedOrigins = (process.env.TRUSTED_ORIGINS || [
 
 const hasGoogle = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET);
 const isProd = process.env.NODE_ENV === 'production' || isVercel;
+const authSecret = (process.env.BETTER_AUTH_SECRET || '').trim();
+if (isProd && authSecret.length < 32) {
+  throw new Error('BETTER_AUTH_SECRET wajib diisi minimal 32 karakter di produksi.');
+}
 
 export const auth = betterAuth({
   appName: 'KomikuNow',
   baseURL: process.env.BETTER_AUTH_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3100'),
-  secret: process.env.BETTER_AUTH_SECRET || 'komikunow-dev-secret-change-in-production-32chars',
+  secret: authSecret || 'komikunow-dev-secret-local-only-not-for-prod',
   database,
   trustedOrigins,
   emailAndPassword: {

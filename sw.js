@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'komikunow-shell-v10';
+const CACHE_NAME = 'komikunow-shell-v11';
 const APP_SHELL = [
   './',
   './index.html',

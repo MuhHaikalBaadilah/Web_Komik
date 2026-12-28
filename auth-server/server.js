@@ -37,16 +37,7 @@ app.all('/api/auth/*splat', toNodeHandler(auth));
 
 app.use(express.json());
 
-app.get('/', (_req, res) => {
-  res.json({
-    ok: true,
-    service: 'komikunow-auth-server',
-    auth: 'better-auth',
-    database: process.env.DATABASE_URL ? 'postgres' : 'sqlite',
-  });
-});
-
-app.get('/health', (_req, res) => {
+app.get(['/', '/health'], (_req, res) => {
   res.json({
     ok: true,
     service: 'komikunow-auth-server',
