@@ -34,6 +34,8 @@ const trustedOrigins = (process.env.TRUSTED_ORIGINS || [
   'https://localhost',
   'http://localhost',
   'capacitor://localhost',
+  'id.komikunow.app://auth',
+  'id.komikunow.app://',
 ].join(','))
   .split(',')
   .map((s) => s.trim())
@@ -101,4 +103,4 @@ export function initAuthDatabase() {
   return migrationPromise;
 }
 
-export { trustedOrigins, isVercel };
+export { trustedOrigins, isVercel, hasGoogle };

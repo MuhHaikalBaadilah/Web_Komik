@@ -2233,6 +2233,37 @@ function initNativeApp() {
                 showToast('Tekan kembali sekali lagi untuk keluar');
             }
         });
+
+        plugins.App.addListener('appUrlOpen', async (event) => {
+            const rawUrl = event && event.url ? String(event.url) : '';
+            if (!rawUrl.startsWith('id.komikunow.app://auth')) return;
+            try {
+                const parsed = new URL(rawUrl);
+                const errCode = parsed.searchParams.get('error');
+                const token = parsed.searchParams.get('token');
+                if (errCode) {
+                    const messages = {
+                        google_not_configured: 'Login Google belum diaktifkan di server.',
+                        missing_session: 'Sesi Google tidak terbaca. Coba login lagi.',
+                    };
+                    showToast(messages[errCode] || `Login Google gagal (${errCode}).`);
+                    return;
+                }
+                if (!token) return;
+                setAuthToken(token);
+                await syncBetterAuthSession();
+                const user = getSavedUser();
+                if (user) {
+                    closeModal('authModal');
+                    showToast(`Selamat datang, ${user.name || user.given_name || 'Pembaca'}!`);
+                } else {
+                    showToast('Gagal memuat sesi Google. Coba lagi.');
+                }
+            } catch (err) {
+                console.warn('[Auth] Gagal memproses deep-link:', err);
+                showToast('Gagal memproses login Google.');
+            }
+        });
     }
 }
 
@@ -2248,7 +2279,7 @@ function initPWA() {
         const canRegister = window.location.protocol === 'https:' || host === 'localhost' || host === '127.0.0.1';
         if (canRegister) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js?v=20261228-02').catch((err) => {
+                navigator.serviceWorker.register('./sw.js?v=20261228-03').catch((err) => {
                     console.warn('[PWA] Gagal daftar service worker:', err);
                 });
             });
@@ -3273,6 +3304,19 @@ async function syncBetterAuthSession() {
     }
 }
 
+function startMobileGoogleLogin() {
+    const authBase = getAuthApiBase();
+    if (!authBase) {
+        showToast('Server autentikasi belum dikonfigurasi.');
+        return;
+    }
+    const url = `${authBase}/auth/google-start?mode=mobile`;
+    const opened = window.open(url, '_system');
+    if (!opened) {
+        window.location.href = url;
+    }
+}
+
 function openAuthModal() {
     switchAuthTab('signin');
     const authBase = getAuthApiBase();
@@ -3280,11 +3324,13 @@ function openAuthModal() {
     const clientId = getGoogleClientId();
     const setupNote = document.getElementById('authModalSetupNote');
     const gsiBox = document.getElementById('authModalGsiBtn');
+    const apkBtn = document.getElementById('apkGoogleLoginBtn');
     const divider = document.getElementById('authGsiDivider');
     const gsiReady = !isNative && !!(window.google && google.accounts && google.accounts.id);
 
     if (setupNote) setupNote.hidden = !!authBase;
-    if (divider) divider.hidden = !(clientId && gsiReady);
+    if (apkBtn) apkBtn.hidden = !(isNative && !!authBase);
+    if (divider) divider.hidden = isNative ? !authBase : !(clientId && gsiReady);
     if (gsiBox) {
         gsiBox.textContent = '';
         if (clientId && gsiReady) {

@@ -27,7 +27,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 
-    <link rel="stylesheet" href="style.css?v=20261228-02">
+    <link rel="stylesheet" href="style.css?v=20261228-03">
     <script>try{var gc=localStorage.getItem('komikunow_grid_cols');if(gc==='2'||gc==='3'||gc==='4')document.documentElement.setAttribute('data-grid-cols',gc);}catch(e){}</script>
 
     <!-- Font & ikon dimuat NON-blocking (media=print -> all saat selesai), font-display=swap -->
@@ -563,6 +563,10 @@
                 <p id="authModalDesc">Masuk atau daftar untuk menyimpan bookmark, riwayat baca, dan profil Anda.</p>
 
                 <div id="authModalGsiBtn" class="auth-modal-gsi"></div>
+                <button type="button" id="apkGoogleLoginBtn" class="auth-google-btn" onclick="startMobileGoogleLogin()">
+                    <i class="fab fa-google" aria-hidden="true"></i>
+                    <span>Lanjutkan dengan Google</span>
+                </button>
                 <div class="auth-divider" id="authGsiDivider"><span>atau dengan email</span></div>
 
                 <div class="auth-tabs" role="tablist" aria-label="Pilih masuk atau daftar">
@@ -935,6 +939,6 @@
     <!-- Client Shinigami langsung dari browser (api.shngm.io, CORS *) -->
     <script src="shinigami.js?v=20261215-01" defer></script>
     <script src="voratoon.js?v=20261215-01" defer></script>
-    <script src="app.js?v=20261228-02" defer></script>
+    <script src="app.js?v=20261228-03" defer></script>
 </body>
 </html>

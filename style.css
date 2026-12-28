@@ -2075,8 +2075,40 @@ select:focus-visible,
 }
 
 html.is-native-app .notice-bar,
-html.is-native-app #authGsiDivider,
 html.is-native-app #authModalGsiBtn {
+    display: none !important;
+}
+
+.auth-google-btn {
+    display: none;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 1rem;
+    padding: 0.65rem 1rem;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: #1a1f2b;
+    color: #f5f6fa;
+    font-size: 0.92rem;
+    font-weight: 600;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.auth-google-btn:hover,
+.auth-google-btn:focus-visible {
+    background: #232a3a;
+    border-color: rgba(255, 255, 255, 0.28);
+}
+
+html.is-native-app #apkGoogleLoginBtn {
+    display: flex;
+}
+
+.auth-google-btn[hidden] {
     display: none !important;
 }
 
