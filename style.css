@@ -3448,9 +3448,14 @@ html[data-grid-cols="4"] .section-popular .manga-card {
 }
 
 .auth-modal-gsi {
-    margin-top: 0.75rem;
+    margin-top: 1rem;
     display: flex;
     justify-content: center;
+    min-height: 44px;
+}
+
+.auth-modal-gsi:empty {
+    display: none;
 }
 
 .auth-tabs {
@@ -3591,9 +3596,9 @@ html[data-grid-cols="4"] .section-popular .manga-card {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    margin: 1.15rem 0 0.35rem;
+    margin: 0.9rem 0 0.25rem;
     color: var(--text-secondary);
-    font-size: 0.78rem;
+    font-size: 0.76rem;
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }

@@ -27,7 +27,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
 
-    <link rel="stylesheet" href="style.css?v=20261226-02">
+    <link rel="stylesheet" href="style.css?v=20261228-02">
     <script>try{var gc=localStorage.getItem('komikunow_grid_cols');if(gc==='2'||gc==='3'||gc==='4')document.documentElement.setAttribute('data-grid-cols',gc);}catch(e){}</script>
 
     <!-- Font & ikon dimuat NON-blocking (media=print -> all saat selesai), font-display=swap -->
@@ -562,6 +562,9 @@
                 <h2 id="authModalTitle"><i class="fas fa-shield-halved" aria-hidden="true"></i> Akun KomikuNow</h2>
                 <p id="authModalDesc">Masuk atau daftar untuk menyimpan bookmark, riwayat baca, dan profil Anda.</p>
 
+                <div id="authModalGsiBtn" class="auth-modal-gsi"></div>
+                <div class="auth-divider" id="authGsiDivider"><span>atau dengan email</span></div>
+
                 <div class="auth-tabs" role="tablist" aria-label="Pilih masuk atau daftar">
                     <button type="button" class="auth-tab" role="tab" id="authTabSignIn" aria-selected="true" aria-controls="betterSignInForm" onclick="switchAuthTab('signin')">Masuk</button>
                     <button type="button" class="auth-tab" role="tab" id="authTabSignUp" aria-selected="false" aria-controls="betterSignUpForm" onclick="switchAuthTab('signup')">Daftar</button>
@@ -607,8 +610,6 @@
                     <button type="submit" class="auth-submit-btn" id="authSignUpSubmit">Buat Akun</button>
                 </form>
 
-                <div class="auth-divider" id="authGsiDivider"><span>atau</span></div>
-                <div id="authModalGsiBtn" class="auth-modal-gsi"></div>
                 <div id="authModalSetupNote" class="auth-setup-note" hidden>
                     <p><strong>Server Better Auth belum diatur.</strong></p>
                     <p>Jalankan <code>auth-server</code> di lokal (<code>npm start</code>) atau isi <code>PRODUCTION_AUTH_BASE</code> di <code>config.js</code>.</p>
@@ -934,6 +935,6 @@
     <!-- Client Shinigami langsung dari browser (api.shngm.io, CORS *) -->
     <script src="shinigami.js?v=20261215-01" defer></script>
     <script src="voratoon.js?v=20261215-01" defer></script>
-    <script src="app.js?v=20261228-01" defer></script>
+    <script src="app.js?v=20261228-02" defer></script>
 </body>
 </html>
