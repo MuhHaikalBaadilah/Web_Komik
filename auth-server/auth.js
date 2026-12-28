@@ -50,7 +50,13 @@ if (isProd && authSecret.length < 32) {
 
 export const auth = betterAuth({
   appName: 'KomikuNow',
-  baseURL: process.env.BETTER_AUTH_URL || (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'http://localhost:3100'),
+  baseURL:
+    process.env.BETTER_AUTH_URL ||
+    (process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL}`
+        : 'http://localhost:3100'),
   secret: authSecret || 'komikunow-dev-secret-local-only-not-for-prod',
   database,
   trustedOrigins,
